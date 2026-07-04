@@ -43,6 +43,16 @@ export default function ComposePage() {
   const [isSandbox, setIsSandbox] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // YouTube specific fields states
+  const [videoTitle, setVideoTitle] = useState("");
+  const [videoTags, setVideoTags] = useState("");
+  const [youtubePrivacy, setYoutubePrivacy] = useState("public");
+  const [youtubeCategory, setYoutubeCategory] = useState("28"); // Default to Science & Technology
+
+  const isYouTubeSelected = accounts
+    .filter((a) => selectedAccounts.includes(a.id))
+    .some((a) => a.platform === "YOUTUBE");
+
   // Media Library modal states
   const [showMediaModal, setShowMediaModal] = useState(false);
   const [libraryAssets, setLibraryAssets] = useState<any[]>([]);
@@ -235,12 +245,44 @@ export default function ComposePage() {
     setError("");
     setSuccess(false);
 
+    const isYouTubeSelected = accounts
+      .filter((a) => selectedAccounts.includes(a.id))
+      .some((a) => a.platform === "YOUTUBE");
+
+    if (isYouTubeSelected) {
+      const hasVideo = mediaUrls.some(url => url.endsWith(".mp4") || url.includes("video/upload") || url.includes("/video"));
+      if (!hasVideo) {
+        setError("A video file is required for publishing to YouTube.");
+        setSubmitting(false);
+        return;
+      }
+      if (!videoTitle.trim()) {
+        setError("A video title is required for YouTube publishing.");
+        setSubmitting(false);
+        return;
+      }
+    }
+
     try {
+      const tagsArray = isYouTubeSelected
+        ? videoTags.split(",").map((t) => t.trim()).filter((t) => t.length > 0)
+        : [];
+      
+      const metadata = isYouTubeSelected ? {
+        title: videoTitle || undefined,
+        tags: tagsArray,
+        privacyStatus: youtubePrivacy,
+        categoryId: youtubeCategory,
+      } : {};
+
       const input: Record<string, any> = {
         content,
         platformAccountIds: isSandbox ? [] : selectedAccounts,
         status: status,
         mediaUrls,
+        title: isYouTubeSelected ? videoTitle : undefined,
+        tags: tagsArray,
+        metadataJson: isYouTubeSelected ? JSON.stringify(metadata) : undefined,
       };
 
       if (scheduling && scheduledDate) {
@@ -260,6 +302,10 @@ export default function ComposePage() {
       setSuccess(true);
       setContent("");
       setMediaUrls([]);
+      setVideoTitle("");
+      setVideoTags("");
+      setYoutubePrivacy("public");
+      setYoutubeCategory("28");
       setScheduling(false);
       setScheduledDate("");
       setTimeout(() => setSuccess(false), 5000);
@@ -544,6 +590,96 @@ export default function ComposePage() {
                   >
                     {aiLoading ? "Generating..." : "✨ Generate New Post"}
                   </button>
+                </div>
+              </div>
+            )}
+
+            {/* YouTube Specific Settings */}
+            {isYouTubeSelected && (
+              <div className="animate-fade-in" style={{
+                marginTop: 16,
+                marginBottom: 16,
+                padding: 20,
+                background: "rgba(255, 0, 0, 0.03)",
+                border: "1px solid rgba(255, 0, 0, 0.15)",
+                borderRadius: "var(--radius-md)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 16
+              }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid rgba(255, 0, 0, 0.1)", paddingBottom: 10 }}>
+                  <div style={{ color: "#FF0000", display: "flex", alignItems: "center" }}>
+                    <YoutubeIcon size={20} />
+                  </div>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>YouTube Video Settings</span>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, flexWrap: "wrap" }}>
+                  <div style={{ gridColumn: "span 2" }}>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                      Video Title <span style={{ color: "var(--error)" }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="input"
+                      style={{ fontSize: 13, height: 38 }}
+                      placeholder="Enter a catchy title for your YouTube video..."
+                      value={videoTitle}
+                      onChange={(e) => setVideoTitle(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                      Tags / Keywords <span style={{ fontSize: 10, fontWeight: 400, color: "var(--text-muted)" }}>(comma-separated)</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="input"
+                      style={{ fontSize: 13, height: 38 }}
+                      placeholder="e.g. tech, coding, nextjs"
+                      value={videoTags}
+                      onChange={(e) => setVideoTags(e.target.value)}
+                    />
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                        Privacy Status
+                      </label>
+                      <select
+                        className="input"
+                        style={{ fontSize: 13, height: 38, padding: "0 8px", background: "var(--bg-input)", color: "inherit", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", width: "100%" }}
+                        value={youtubePrivacy}
+                        onChange={(e) => setYoutubePrivacy(e.target.value)}
+                      >
+                        <option value="public">Public</option>
+                        <option value="unlisted">Unlisted</option>
+                        <option value="private">Private</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                        Category
+                      </label>
+                      <select
+                        className="input"
+                        style={{ fontSize: 13, height: 38, padding: "0 8px", background: "var(--bg-input)", color: "inherit", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", width: "100%" }}
+                        value={youtubeCategory}
+                        onChange={(e) => setYoutubeCategory(e.target.value)}
+                      >
+                        <option value="28">Science & Technology</option>
+                        <option value="22">People & Blogs</option>
+                        <option value="27">Education</option>
+                        <option value="24">Entertainment</option>
+                        <option value="20">Gaming</option>
+                        <option value="10">Music</option>
+                        <option value="25">News & Politics</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

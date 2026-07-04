@@ -40,6 +40,7 @@ export class YouTubeProvider extends BaseSocialProvider {
           title: (post.metadata?.title as string) || "My Uploaded Video",
           description: post.content || "",
           categoryId: (post.metadata?.categoryId as string) || "22", // People & Blogs
+          tags: (post.metadata?.tags as string[]) || [],
         },
         status: {
           privacyStatus: (post.metadata?.privacyStatus as string) || "public",

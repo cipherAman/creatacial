@@ -74,6 +74,22 @@ export const publishWorker = new Worker<PublishJobData>(
       const accessToken = await SocialService.getAccessToken(accountId);
       const provider = getProvider(account.platform);
 
+      // Fetch latest post title, metadata, and tags
+      const dbPost = await prisma.post.findUnique({
+        where: { id: postId },
+        include: { tags: true }
+      });
+
+      const socialPost = {
+        content: dbPost?.content || content,
+        mediaUrls,
+        metadata: {
+          title: dbPost?.title || undefined,
+          tags: dbPost?.tags.map((t) => t.name) || [],
+          ...(dbPost?.metadata as any || {}),
+        }
+      };
+
       // Publish via provider or mock if using a demo account
       let result;
       if (accessToken === "mock_access_token") {
@@ -86,7 +102,7 @@ export const publishWorker = new Worker<PublishJobData>(
             : `https://${account.platform.toLowerCase()}.com/demo_creator`,
         };
       } else {
-        result = await provider.publish(accessToken, { content, mediaUrls });
+        result = await provider.publish(accessToken, socialPost);
       }
 
       // Update with success

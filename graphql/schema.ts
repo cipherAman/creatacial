@@ -64,6 +64,9 @@ export const schema = createSchema<GqlContext>({
       mediaUrls: [String]
       scheduledAt: String
       status: String
+      title: String
+      tags: [String]
+      metadataJson: String
     }
 
     type User {
@@ -469,7 +472,7 @@ export const schema = createSchema<GqlContext>({
 
       createPost: async (
         _root,
-        args: { input: { content: string; platformAccountIds: string[]; mediaUrls?: string[]; scheduledAt?: string; status?: string } },
+        args: { input: { content: string; platformAccountIds: string[]; mediaUrls?: string[]; scheduledAt?: string; status?: string; title?: string; tags?: string[]; metadataJson?: string } },
         ctx
       ) => {
         const { user } = requireAuth(ctx);
@@ -489,6 +492,8 @@ export const schema = createSchema<GqlContext>({
             userId: user.id,
             workspaceId,
             content: input.content,
+            title: input.title || null,
+            metadata: input.metadataJson ? JSON.parse(input.metadataJson) : null,
             status: initialStatus as any,
             scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
             mediaIds: input.mediaUrls ?? [],
@@ -498,6 +503,12 @@ export const schema = createSchema<GqlContext>({
                 status: initialStatus as any,
               })),
             },
+            tags: input.tags && input.tags.length > 0 ? {
+              connectOrCreate: input.tags.map((tag) => ({
+                where: { name: tag },
+                create: { name: tag },
+              })),
+            } : undefined,
           },
           include: {
             platforms: { include: { account: { select: { platform: true, username: true } } } },
