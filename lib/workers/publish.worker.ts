@@ -15,10 +15,41 @@ const connection = {
   port: parseInt(process.env.REDIS_PORT || "6379"),
 };
 
+async function updateParentPostStatus(postId: string) {
+  const platforms = await prisma.postPlatform.findMany({
+    where: { postId },
+  });
+
+  const statuses = platforms.map((p) => p.status);
+  const allFinished = statuses.every((s) => s === "PUBLISHED" || s === "FAILED" || s === "CANCELLED");
+
+  if (allFinished) {
+    const anyFailed = statuses.some((s) => s === "FAILED");
+    const anyPublished = statuses.some((s) => s === "PUBLISHED");
+    const finalStatus = anyFailed ? "FAILED" : "PUBLISHED";
+
+    await prisma.post.update({
+      where: { id: postId },
+      data: {
+        status: finalStatus,
+        publishedAt: anyPublished ? new Date() : null,
+      },
+    });
+  } else {
+    const anyPublishing = statuses.some((s) => s === "PUBLISHING");
+    if (anyPublishing) {
+      await prisma.post.update({
+        where: { id: postId },
+        data: { status: "PUBLISHING" },
+      });
+    }
+  }
+}
+
 export const publishWorker = new Worker<PublishJobData>(
   QUEUES.PUBLISH,
   async (job) => {
-    const { postPlatformId, accountId, content, mediaUrls } = job.data;
+    const { postId, postPlatformId, accountId, content, mediaUrls } = job.data;
 
     // Get platform info
     const account = await prisma.socialAccount.findUnique({
@@ -30,6 +61,11 @@ export const publishWorker = new Worker<PublishJobData>(
     // Update status to PUBLISHING
     await prisma.postPlatform.update({
       where: { id: postPlatformId },
+      data: { status: "PUBLISHING" },
+    });
+
+    await prisma.post.update({
+      where: { id: postId },
       data: { status: "PUBLISHING" },
     });
 
@@ -63,6 +99,8 @@ export const publishWorker = new Worker<PublishJobData>(
         },
       });
 
+      await updateParentPostStatus(postId);
+
       // Notify user
       await enqueueNotification({
         userId: account.userId,
@@ -84,6 +122,8 @@ export const publishWorker = new Worker<PublishJobData>(
           retryCount: { increment: 1 },
         },
       });
+
+      await updateParentPostStatus(postId);
 
       // Notify user of failure
       await enqueueNotification({

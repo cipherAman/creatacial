@@ -43,6 +43,42 @@ export default function ComposePage() {
   const [isSandbox, setIsSandbox] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Media Library modal states
+  const [showMediaModal, setShowMediaModal] = useState(false);
+  const [libraryAssets, setLibraryAssets] = useState<any[]>([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+
+  const fetchLibraryAssets = async () => {
+    setLibraryLoading(true);
+    try {
+      const data = await gql<{ mediaAssets: any[] }>(`
+        query GetMediaAssets {
+          mediaAssets(limit: 50) {
+            id
+            fileName
+            mimeType
+            type
+            size
+            url
+            thumbnailUrl
+            createdAt
+          }
+        }
+      `);
+      setLibraryAssets(data.mediaAssets || []);
+    } catch (err: any) {
+      console.error("Failed to load library assets:", err);
+    } finally {
+      setLibraryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (showMediaModal) {
+      fetchLibraryAssets();
+    }
+  }, [showMediaModal]);
+
   // AI Assistant states
   const [showAiHelper, setShowAiHelper] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
@@ -522,7 +558,15 @@ export default function ComposePage() {
                   className="btn btn-ghost btn-sm"
                   style={{ display: "flex", alignItems: "center", gap: 6 }}
                 >
-                  <ImageIcon size={16} /> {uploading ? "Uploading..." : "Media"}
+                  <ImageIcon size={16} /> {uploading ? "Uploading..." : "Upload Media"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowMediaModal(true)}
+                  className="btn btn-ghost btn-sm"
+                  style={{ display: "flex", alignItems: "center", gap: 6 }}
+                >
+                  📁 Media Library
                 </button>
                 <button
                   type="button"
@@ -634,6 +678,123 @@ export default function ComposePage() {
                       </div>
                     );
                   })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showMediaModal && (
+        <div style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: "100vw",
+          height: "100vh",
+          background: "rgba(0,0,0,0.65)",
+          backdropFilter: "blur(6px)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          zIndex: 9999,
+        }}>
+          <div className="card" style={{
+            width: "90%",
+            maxWidth: 600,
+            maxHeight: "80vh",
+            display: "flex",
+            flexDirection: "column",
+            padding: 24,
+            overflow: "hidden",
+            boxShadow: "0 20px 25px -5px rgba(0,0,0,0.3), 0 10px 10px -5px rgba(0,0,0,0.3)",
+            background: "var(--bg-card)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-lg)"
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: "var(--text-primary)" }}>📁 Select from Media Library</h3>
+              <button
+                onClick={() => setShowMediaModal(false)}
+                style={{ background: "none", border: "none", color: "var(--text-secondary)", cursor: "pointer", fontSize: 18 }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {libraryLoading ? (
+              <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "center", minHeight: 200 }}>
+                <span style={{ color: "var(--text-secondary)" }}>Loading library assets...</span>
+              </div>
+            ) : libraryAssets.length === 0 ? (
+              <div style={{ display: "flex", flex: 1, flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: 200, padding: 24, textAlign: "center" }}>
+                <p style={{ color: "var(--text-secondary)", marginBottom: 16 }}>No media library files found.</p>
+                <button
+                  onClick={() => {
+                    setShowMediaModal(false);
+                    fileInputRef.current?.click();
+                  }}
+                  className="btn btn-primary btn-sm"
+                >
+                  Upload New File
+                </button>
+              </div>
+            ) : (
+              <div style={{
+                overflowY: "auto",
+                flex: 1,
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))",
+                gap: 12,
+                paddingBottom: 8,
+              }}>
+                {libraryAssets.map((asset) => {
+                  const isVideo = asset.type === "VIDEO" || asset.mimeType?.startsWith("video/");
+                  return (
+                    <div
+                      key={asset.id}
+                      onClick={() => {
+                        setMediaUrls((prev) => [...prev, asset.url]);
+                        setShowMediaModal(false);
+                      }}
+                      className="card-interactive"
+                      style={{
+                        borderRadius: "var(--radius-md)",
+                        border: "1px solid var(--border)",
+                        overflow: "hidden",
+                        cursor: "pointer",
+                        position: "relative",
+                        aspectRatio: "1/1",
+                        background: "#000",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {asset.thumbnailUrl ? (
+                        <img src={asset.thumbnailUrl} alt={asset.fileName} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : !isVideo && asset.url.startsWith("http") ? (
+                        <img src={asset.url} alt={asset.fileName} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        <span style={{ fontSize: 24 }}>{isVideo ? "🎬" : "🖼️"}</span>
+                      )}
+                      <div style={{
+                        position: "absolute",
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        background: "rgba(0,0,0,0.75)",
+                        color: "#fff",
+                        fontSize: 10,
+                        padding: "4px 6px",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}>
+                        {asset.fileName}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

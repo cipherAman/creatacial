@@ -474,7 +474,9 @@ export const schema = createSchema<GqlContext>({
       ) => {
         const { user } = requireAuth(ctx);
         const { input } = args;
-        const status = input.scheduledAt ? "SCHEDULED" : (input.status || "DRAFT");
+        const initialStatus = input.scheduledAt
+          ? "SCHEDULED"
+          : (input.status === "PUBLISHED" || input.status === "QUEUED" ? "QUEUED" : (input.status || "DRAFT"));
 
         const workspaceId = await WorkspaceService.getOrCreateDefaultWorkspace(user.id);
         const isWithinLimit = await BillingService.checkLimit(workspaceId, "posts");
@@ -487,13 +489,13 @@ export const schema = createSchema<GqlContext>({
             userId: user.id,
             workspaceId,
             content: input.content,
-            status: status as any,
+            status: initialStatus as any,
             scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
             mediaIds: input.mediaUrls ?? [],
             platforms: {
               create: input.platformAccountIds.map((accountId) => ({
                 accountId,
-                status: "DRAFT",
+                status: initialStatus as any,
               })),
             },
           },
@@ -503,7 +505,7 @@ export const schema = createSchema<GqlContext>({
         }) as any;
 
         // If publishing immediately, enqueue publish jobs
-        if (status === "PUBLISHED" || status === "QUEUED") {
+        if (initialStatus === "PUBLISHED" || initialStatus === "QUEUED") {
           for (const pp of post.platforms as any[]) {
             await enqueuePublish({
               postId: post.id,
@@ -516,7 +518,7 @@ export const schema = createSchema<GqlContext>({
         }
 
         // If scheduled, enqueue with delay
-        if (status === "SCHEDULED" && post.scheduledAt) {
+        if (initialStatus === "SCHEDULED" && post.scheduledAt) {
           const delay = Math.max(0, post.scheduledAt.getTime() - Date.now());
           for (const pp of post.platforms as any[]) {
             await enqueuePublish(
