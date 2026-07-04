@@ -1,0 +1,391 @@
+// Creatacial — Full Database Schema
+// Social Media Management SaaS Platform
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Core User ───────────────────────────────────────────
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  avatarUrl     String?
+  passwordHash  String?
+  emailVerified Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions      Session[]
+  accounts      SocialAccount[]
+  authAccounts  Account[]
+  posts         Post[]
+  aiChats       AiChat[]
+  workspaces    WorkspaceMember[]
+  auditLogs     AuditLog[]
+  mediaAssets   MediaAsset[]
+  notifications Notification[]
+
+  @@index([email])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  userAgent String?
+  ipAddress String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// ─── Social Accounts ────────────────────────────────────
+
+model SocialAccount {
+  id           String    @id @default(cuid())
+  userId       String
+  platform     Platform
+  platformId   String
+  username     String
+  displayName  String?
+  avatarUrl    String?
+  accessToken  String // encrypted at rest
+  refreshToken String? // encrypted at rest
+  tokenExpiry  DateTime?
+  scopes       String[]
+  isActive     Boolean   @default(true)
+  metadata     Json? // platform-specific data
+  connectedAt  DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  posts     PostPlatform[]
+  analytics AnalyticsSnapshot[]
+  webhooks  WebhookEvent[]
+
+  @@unique([platform, platformId])
+  @@index([userId])
+  @@index([platform])
+}
+
+// ─── Content Management ─────────────────────────────────
+
+model Post {
+  id          String     @id @default(cuid())
+  userId      String
+  workspaceId String?
+  title       String?
+  content     String
+  mediaIds    String[] // references to MediaAsset
+  status      PostStatus @default(DRAFT)
+  scheduledAt DateTime?
+  publishedAt DateTime?
+  metadata    Json? // hashtags, mentions, link preview data
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace?     @relation(fields: [workspaceId], references: [id])
+  platforms PostPlatform[]
+  tags      Tag[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([scheduledAt])
+}
+
+model PostPlatform {
+  id              String     @id @default(cuid())
+  postId          String
+  accountId       String
+  platformPostId  String? // ID returned by the social platform
+  status          PostStatus @default(DRAFT)
+  platformContent String? // platform-specific content override
+  publishedAt     DateTime?
+  error           String?
+  retryCount      Int        @default(0)
+  metrics         Json? // {likes, comments, shares, reach, impressions}
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  account SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([accountId])
+  @@index([status])
+}
+
+model Tag {
+  id    String  @id @default(cuid())
+  name  String  @unique
+  color String? // hex color for UI
+  posts Post[]
+}
+
+// ─── Media Storage ──────────────────────────────────────
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  GIF
+  DOCUMENT
+}
+
+model MediaAsset {
+  id           String    @id @default(cuid())
+  userId       String
+  type         MediaType @default(IMAGE)
+  fileName     String
+  mimeType     String
+  size         Int // bytes
+  url          String // Cloudinary/S3 URL
+  thumbnailUrl String?
+  publicId     String? // Cloudinary public_id
+  width        Int?
+  height       Int?
+  duration     Float? // for video/audio in seconds
+  metadata     Json?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ─── Analytics ──────────────────────────────────────────
+
+model AnalyticsSnapshot {
+  id          String   @id @default(cuid())
+  accountId   String
+  date        DateTime @db.Date
+  followers   Int      @default(0)
+  following   Int      @default(0)
+  totalPosts  Int      @default(0)
+  engagement  Float    @default(0)
+  reach       Int      @default(0)
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  shares      Int      @default(0)
+  metadata    Json? // platform-specific extra metrics
+
+  account SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, date])
+  @@index([accountId])
+  @@index([date])
+}
+
+// ─── AI Chat ────────────────────────────────────────────
+
+model AiChat {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String?
+  model     String   @default("gemini-3.5-flash")
+  context   Json? // system prompt, preferences
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([userId])
+}
+
+model AiMessage {
+  id        String   @id @default(cuid())
+  chatId    String
+  role      String // "user" | "assistant" | "system"
+  content   String
+  tokens    Int? // token count for billing
+  metadata  Json? // tool calls, function results
+  createdAt DateTime @default(now())
+
+  chat AiChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId])
+}
+
+// ─── Workspace & Teams ──────────────────────────────────
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  avatarUrl String?
+  plan      String   @default("free") // free, pro, enterprise
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members WorkspaceMember[]
+  posts   Post[]
+
+  @@index([slug])
+}
+
+model WorkspaceMember {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        Role     @default(MEMBER)
+  joinedAt    DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+// ─── Notifications ──────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String?
+  data      Json? // action URL, metadata
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([read])
+}
+
+// ─── Webhooks ───────────────────────────────────────────
+
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  accountId   String?
+  platform    Platform
+  eventType   String
+  payload     Json
+  processed   Boolean   @default(false)
+  error       String?
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  account SocialAccount? @relation(fields: [accountId], references: [id])
+
+  @@index([platform])
+  @@index([processed])
+}
+
+// ─── Audit Logs ─────────────────────────────────────────
+
+model AuditLog {
+  id        String      @id @default(cuid())
+  userId    String?
+  action    AuditAction
+  entity    String // "post", "account", "workspace"
+  entityId  String
+  changes   Json? // before/after diff
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime    @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+// ─── Enums ──────────────────────────────────────────────
+
+enum Platform {
+  TWITTER
+  INSTAGRAM
+  YOUTUBE
+  LINKEDIN
+  FACEBOOK
+  TIKTOK
+  THREADS
+  PINTEREST
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  QUEUED
+  PUBLISHING
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  EDITOR
+  MEMBER
+  VIEWER
+}
+
+enum NotificationType {
+  POST_PUBLISHED
+  POST_FAILED
+  ACCOUNT_DISCONNECTED
+  ANALYTICS_READY
+  AI_COMPLETE
+  TEAM_INVITE
+  SYSTEM
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  CONNECT
+  DISCONNECT
+  PUBLISH
+  SCHEDULE
+}

@@ -1,0 +1,64 @@
+// ─── Redis Client Singleton ─────────────────────────────
+// Used for caching, rate limiting, and BullMQ backing store
+// Uses ioredis — the officially recommended Redis client for BullMQ
+
+import Redis from "ioredis";
+
+const globalForRedis = globalThis as unknown as {
+  redis: Redis | undefined;
+};
+
+function createRedisClient(): Redis {
+  const client = new Redis(process.env.REDIS_URL || "redis://localhost:6379", {
+    maxRetriesPerRequest: null, // Required for BullMQ compatibility
+    enableReadyCheck: false,
+    retryStrategy: (times) => Math.min(times * 200, 5000),
+  });
+
+  client.on("error", (err) => {
+    console.error("[Redis] Connection error:", err.message);
+  });
+
+  client.on("connect", () => {
+    console.log("[Redis] Connected");
+  });
+
+  return client;
+}
+
+export const redis = globalForRedis.redis ?? createRedisClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalForRedis.redis = redis;
+}
+
+// ─── Cache Helpers ──────────────────────────────────────
+
+export async function cacheGet<T>(key: string): Promise<T | null> {
+  const data = await redis.get(key);
+  if (!data) return null;
+  try {
+    return JSON.parse(data) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function cacheSet(
+  key: string,
+  value: unknown,
+  ttlSeconds: number = 300
+): Promise<void> {
+  await redis.set(key, JSON.stringify(value), "EX", ttlSeconds);
+}
+
+export async function cacheDel(key: string): Promise<void> {
+  await redis.del(key);
+}
+
+export async function cacheDelPattern(pattern: string): Promise<void> {
+  const keys = await redis.keys(pattern);
+  if (keys.length > 0) {
+    await redis.del(...keys);
+  }
+}

@@ -1,0 +1,644 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { ComposeIcon, TwitterIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon, SparklesIcon, CalendarIcon, ImageIcon } from "@/components/icons";
+import { gql } from "@/lib/graphql-client";
+import ReactMarkdown from "react-markdown";
+
+interface SocialAccount {
+  id: string;
+  platform: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  isActive: boolean;
+}
+
+const platformMeta: Record<string, { icon: any; maxLen: number; name: string }> = {
+  TWITTER: { name: "X", icon: <TwitterIcon size={16} />, maxLen: 280 },
+  INSTAGRAM: { name: "Instagram", icon: <InstagramIcon size={16} />, maxLen: 2200 },
+  LINKEDIN: { name: "LinkedIn", icon: <LinkedInIcon size={16} />, maxLen: 3000 },
+  FACEBOOK: { name: "Facebook", icon: <FacebookIcon size={16} />, maxLen: 63206 },
+  YOUTUBE: { name: "YouTube", icon: <YoutubeIcon size={16} />, maxLen: 5000 },
+};
+
+const MOCK_DEMO_ACCOUNTS: SocialAccount[] = [
+  { id: "demo-twitter", platform: "TWITTER", username: "demo_creator", displayName: "Demo X/Twitter", avatarUrl: "", isActive: true },
+  { id: "demo-instagram", platform: "INSTAGRAM", username: "demo_creator", displayName: "Demo Instagram", avatarUrl: "", isActive: true },
+  { id: "demo-youtube", platform: "YOUTUBE", username: "demo_creator", displayName: "Demo YouTube", avatarUrl: "", isActive: true },
+];
+
+export default function ComposePage() {
+  const [accounts, setAccounts] = useState<SocialAccount[]>([]);
+  const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
+  const [content, setContent] = useState("");
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [mediaUrls, setMediaUrls] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [isSandbox, setIsSandbox] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // AI Assistant states
+  const [showAiHelper, setShowAiHelper] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiTone, setAiTone] = useState("Professional");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
+
+  const handleAiGenerate = async () => {
+    if (!aiPrompt.trim()) return;
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "TWITTER";
+      const data = await gql<{ aiGenerateContent: string }>(`
+        mutation GenerateContent($prompt: String!, $platform: String, $tone: String) {
+          aiGenerateContent(prompt: $prompt, platform: $platform, tone: $tone)
+        }
+      `, { prompt: aiPrompt, platform: selectedPlatform, tone: aiTone });
+
+      setContent(data.aiGenerateContent);
+    } catch (err: any) {
+      setAiError(err.message || "Failed to generate AI content");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleAiSuggestHashtags = async () => {
+    if (!content.trim()) {
+      setAiError("Please write some content first so AI can suggest hashtags.");
+      return;
+    }
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "TWITTER";
+      const data = await gql<{ aiSuggestHashtags: string[] }>(`
+        mutation SuggestHashtags($content: String!, $platform: String) {
+          aiSuggestHashtags(content: $content, platform: $platform)
+        }
+      `, { content, platform: selectedPlatform });
+
+      if (data.aiSuggestHashtags.length > 0) {
+        const hashtags = data.aiSuggestHashtags.map(t => t.startsWith("#") ? t : `#${t}`).join(" ");
+        setContent(prev => `${prev}\n\n${hashtags}`);
+      }
+    } catch (err: any) {
+      setAiError(err.message || "Failed to suggest hashtags");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleAiRewrite = async () => {
+    if (!content.trim()) {
+      setAiError("Please write some content first to rewrite.");
+      return;
+    }
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "TWITTER";
+      const promptText = `Rewrite the following post to make it sound ${aiTone.toLowerCase()}.${aiPrompt ? ` Additional request: ${aiPrompt}` : ""}\n\nOriginal content: ${content}`;
+      const data = await gql<{ aiGenerateContent: string }>(`
+        mutation GenerateContent($prompt: String!, $platform: String, $tone: String) {
+          aiGenerateContent(prompt: $prompt, platform: $platform, tone: $tone)
+        }
+      `, { prompt: promptText, platform: selectedPlatform, tone: aiTone });
+
+      setContent(data.aiGenerateContent);
+    } catch (err: any) {
+      setAiError(err.message || "Failed to rewrite content");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setUploading(true);
+      setError("");
+      setSuccess(false);
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const token = localStorage.getItem("session_token");
+        const headers: Record<string, string> = {};
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+
+        const res = await fetch("/api/media/upload", {
+          method: "POST",
+          headers,
+          body: formData,
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to upload file");
+        }
+
+        setMediaUrls((prev) => [...prev, data.url]);
+      } catch (err: any) {
+        setError(err.message || "Failed to upload file");
+      } finally {
+        setUploading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    async function loadAccounts() {
+      try {
+        const data = await gql<{ socialAccounts: SocialAccount[] }>(`
+          query GetComposeAccounts {
+            socialAccounts {
+              id
+              platform
+              username
+              displayName
+              avatarUrl
+              isActive
+            }
+          }
+        `);
+        setAccounts(data.socialAccounts);
+        if (data.socialAccounts.length > 0 && data.socialAccounts[0]) {
+          setSelectedAccounts([data.socialAccounts[0].id]);
+        }
+      } catch (err: any) {
+        setError(err.message || "Failed to load accounts");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadAccounts();
+  }, []);
+
+  const getMinMaxLen = () => {
+    const selectedMeta = accounts
+      .filter((a) => selectedAccounts.includes(a.id))
+      .map((a) => platformMeta[a.platform]);
+    return selectedMeta.length > 0 ? Math.min(...selectedMeta.map((m) => m?.maxLen ?? 280)) : 280;
+  };
+
+  const handlePublish = async (status: "PUBLISHED" | "DRAFT") => {
+    if (!content.trim() || selectedAccounts.length === 0) return;
+    setSubmitting(true);
+    setError("");
+    setSuccess(false);
+
+    try {
+      const input: Record<string, any> = {
+        content,
+        platformAccountIds: isSandbox ? [] : selectedAccounts,
+        status: status,
+        mediaUrls,
+      };
+
+      if (scheduling && scheduledDate) {
+        input.scheduledAt = new Date(scheduledDate).toISOString();
+      }
+
+      await gql(`
+        mutation CreatePost($input: CreatePostInput!) {
+          createPost(input: $input) {
+            id
+            content
+            status
+          }
+        }
+      `, { input });
+
+      setSuccess(true);
+      setContent("");
+      setMediaUrls([]);
+      setScheduling(false);
+      setScheduledDate("");
+      setTimeout(() => setSuccess(false), 5000);
+    } catch (err: any) {
+      setError(err.message || "Failed to save post");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "center", minHeight: 400 }}>
+        <div style={{ color: "var(--text-secondary)", fontSize: 15 }}>Loading composer settings...</div>
+      </div>
+    );
+  }
+
+  const minMaxLen = getMinMaxLen();
+  const isOverLimit = content.length > minMaxLen;
+
+  return (
+    <div>
+      <div className="animate-fade-in compose-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
+        <div>
+          <h1 style={{ fontSize: 24, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
+            <ComposeIcon size={24} /> Compose
+          </h1>
+          <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
+            Create and publish content across all your platforms.
+          </p>
+        </div>
+        <div>
+          <button
+            onClick={() => {
+              if (isSandbox) {
+                // Exit sandbox: reload the page to restore real connections
+                window.location.reload();
+              } else {
+                // Enter sandbox: use mock demo accounts
+                setIsSandbox(true);
+                setAccounts(MOCK_DEMO_ACCOUNTS);
+                setSelectedAccounts(["demo-twitter"]);
+              }
+            }}
+            className={`btn ${isSandbox ? "btn-primary" : "btn-secondary"}`}
+            style={{ fontSize: 13, padding: "8px 14px" }}
+          >
+            {isSandbox ? "🔌 Exit Sandbox" : "🧪 Sandbox Mode"}
+          </button>
+        </div>
+      </div>
+
+      {isSandbox && (
+        <div className="compose-sandbox-banner" style={{ padding: 14, borderRadius: "var(--radius-md)", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.2)", color: "var(--primary-400)", marginBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <span style={{ fontSize: 13 }}>💡 <strong>Sandbox Mode:</strong> You are previewing the Composer. Connect your social channels under Accounts to publish posts to live platforms.</span>
+          <a href="/dashboard/accounts" className="btn btn-primary" style={{ padding: "6px 12px", fontSize: 11, height: "auto", minHeight: "auto" }}>Connect Real Accounts</a>
+        </div>
+      )}
+
+      {error && (
+        <div style={{ padding: 14, borderRadius: "var(--radius-md)", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)", color: "var(--error)", marginBottom: 20 }}>
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div style={{ padding: 14, borderRadius: "var(--radius-md)", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.2)", color: "var(--success)", marginBottom: 20 }}>
+          Post created successfully!
+        </div>
+      )}
+
+      {accounts.length === 0 ? (
+        <div className="card text-center" style={{ padding: 48 }}>
+          <h3 style={{ fontSize: 18, fontWeight: 650, marginBottom: 12 }}>No Connected Accounts</h3>
+          <p style={{ color: "var(--text-secondary)", fontSize: 14, marginBottom: 24, maxWidth: 450, marginInline: "auto" }}>
+            You need to connect at least one social media channel to start drafting and scheduling your posts.
+          </p>
+          <div className="compose-actions-row" style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+            <a href="/dashboard/accounts" className="btn btn-primary" style={{ display: "inline-flex" }}>
+              Connect Accounts
+            </a>
+            <button
+              onClick={() => {
+                setIsSandbox(true);
+                setAccounts(MOCK_DEMO_ACCOUNTS);
+                setSelectedAccounts(["demo-twitter"]);
+              }}
+              className="btn btn-secondary"
+              style={{ display: "inline-flex" }}
+            >
+              Try Sandbox Mode
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="compose-editor-grid compose-panel-grid" style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: 16 }}>
+          {/* Editor */}
+          <div className="card animate-fade-in-up stagger-1">
+            {/* Platform selector */}
+            <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+              {accounts.map((acc) => {
+                const meta = platformMeta[acc.platform] || { name: acc.platform, icon: null };
+                const isSelected = selectedAccounts.includes(acc.id);
+                return (
+                  <button
+                    key={acc.id}
+                    onClick={() => {
+                      setSelectedAccounts((prev) =>
+                        prev.includes(acc.id) ? prev.filter((x) => x !== acc.id) : [...prev, acc.id]
+                      );
+                    }}
+                    className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-secondary"}`}
+                    style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}
+                  >
+                    {meta.icon}
+                    <span>{meta.name} ({acc.username})</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Textarea */}
+            <textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="What's on your mind? Write your post here..."
+              style={{
+                width: "100%",
+                minHeight: 200,
+                padding: 16,
+                background: "var(--bg-input)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-md)",
+                color: "var(--text-primary)",
+                fontSize: 15,
+                fontFamily: "var(--font-sans)",
+                lineHeight: 1.6,
+                resize: "vertical",
+                outline: "none",
+              }}
+            />
+
+            {/* Hidden media upload file input */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              style={{ display: "none" }}
+              accept="image/*,video/*"
+            />
+
+            {/* Media previews in editor */}
+            {mediaUrls.length > 0 && (
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12, marginBottom: 12 }}>
+                {mediaUrls.map((url, idx) => {
+                  const isVideo = url.endsWith(".mp4") || url.includes("video/upload") || url.includes("/video");
+                  return (
+                    <div key={idx} style={{ position: "relative", width: 80, height: 80, borderRadius: 6, border: "1px solid var(--border)", overflow: "hidden", background: "#000" }}>
+                      {isVideo ? (
+                        <video src={url} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        <img src={url} alt="Attached media" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setMediaUrls((prev) => prev.filter((_, i) => i !== idx))}
+                        style={{
+                          position: "absolute",
+                          top: 4,
+                          right: 4,
+                          background: "rgba(0,0,0,0.6)",
+                          border: "none",
+                          borderRadius: "50%",
+                          width: 18,
+                          height: 18,
+                          color: "#fff",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 10,
+                          fontWeight: "bold",
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* AI Assistant helper panel */}
+            {showAiHelper && (
+              <div className="animate-fade-in" style={{
+                marginTop: 12,
+                marginBottom: 12,
+                padding: 16,
+                background: "rgba(99,102,241,0.06)",
+                border: "1px solid rgba(99,102,241,0.2)",
+                borderRadius: "var(--radius-md)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 12
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "var(--primary-400)", display: "flex", alignItems: "center", gap: 6 }}>
+                    <SparklesIcon size={14} /> AI Assistant Co-pilot
+                  </div>
+                  <button
+                    onClick={() => setShowAiHelper(false)}
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 12 }}
+                  >
+                    ✕ Close
+                  </button>
+                </div>
+
+                {aiError && (
+                  <div style={{ fontSize: 12, color: "var(--error)", background: "rgba(239,68,68,0.08)", padding: "8px 12px", borderRadius: 4 }}>
+                    ⚠️ {aiError}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>Prompt / Instruction</label>
+                    <input
+                      type="text"
+                      className="input"
+                      style={{ fontSize: 13, height: 36 }}
+                      placeholder="e.g. Write a thread about next-gen AI trends..."
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      disabled={aiLoading}
+                    />
+                  </div>
+                  <div style={{ width: 140 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>Tone</label>
+                    <select
+                      className="input"
+                      style={{ fontSize: 13, height: 36, padding: "0 8px", background: "var(--bg-input)", color: "inherit", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)" }}
+                      value={aiTone}
+                      onChange={(e) => setAiTone(e.target.value)}
+                      disabled={aiLoading}
+                    >
+                      <option value="Professional">Professional</option>
+                      <option value="Casual">Casual</option>
+                      <option value="Funny">Funny</option>
+                      <option value="Bold">Bold</option>
+                      <option value="Empathetic">Empathetic</option>
+                      <option value="Hinglish">Hinglish</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    onClick={handleAiSuggestHashtags}
+                    disabled={aiLoading || !content.trim()}
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: 11, height: 32 }}
+                  >
+                    # Add Hashtags
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAiRewrite}
+                    disabled={aiLoading || !content.trim()}
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: 11, height: 32 }}
+                  >
+                    ✍️ Rewrite Post
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAiGenerate}
+                    disabled={aiLoading || !aiPrompt.trim()}
+                    className="btn btn-primary btn-sm"
+                    style={{ fontSize: 11, height: 32 }}
+                  >
+                    {aiLoading ? "Generating..." : "✨ Generate New Post"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Footer */}
+            <div className="compose-editor-footer" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12 }}>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="btn btn-ghost btn-sm"
+                  style={{ display: "flex", alignItems: "center", gap: 6 }}
+                >
+                  <ImageIcon size={16} /> {uploading ? "Uploading..." : "Media"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAiHelper(!showAiHelper)}
+                  className={`btn btn-sm ${showAiHelper ? "btn-primary" : "btn-ghost"}`}
+                  style={{ display: "flex", alignItems: "center", gap: 6 }}
+                >
+                  <SparklesIcon size={16} /> AI Assistant
+                </button>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <span className="font-mono-stat" style={{ fontSize: 12, color: isOverLimit ? "var(--error)" : "var(--text-muted)" }}>
+                  {content.length}/{minMaxLen}
+                </span>
+                <button
+                  className={`btn btn-sm ${scheduling ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => setScheduling(!scheduling)}
+                  style={{ display: "flex", alignItems: "center", gap: 6 }}
+                >
+                  <CalendarIcon size={14} /> {scheduling ? "Scheduled" : "Schedule"}
+                </button>
+                <button
+                  onClick={() => handlePublish(scheduling ? "DRAFT" : "PUBLISHED")}
+                  disabled={submitting || uploading || (!content.trim() && mediaUrls.length === 0) || selectedAccounts.length === 0 || isOverLimit}
+                  className="btn btn-primary btn-sm"
+                >
+                  {submitting ? "Processing..." : scheduling ? "Confirm Schedule" : "Publish Now"}
+                </button>
+              </div>
+            </div>
+
+            {/* Schedule picker */}
+            {scheduling && (
+              <div style={{ marginTop: 16, padding: 16, background: "var(--bg-elevated)", borderRadius: "var(--radius-md)", border: "1px solid var(--border)" }}>
+                <label className="input-label" htmlFor="schedule-time" style={{ marginBottom: 8, display: "block" }}>Schedule for</label>
+                <input
+                  id="schedule-time"
+                  type="datetime-local"
+                  className="input"
+                  style={{ maxWidth: 280 }}
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Preview */}
+          <div className="card animate-fade-in-up stagger-2">
+            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 16 }}>Preview</h3>
+            {selectedAccounts.length === 0 ? (
+              <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Select a platform account to preview</p>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {accounts
+                  .filter((a) => selectedAccounts.includes(a.id))
+                  .map((acc) => {
+                    const meta = platformMeta[acc.platform];
+                    return (
+                      <div key={acc.id} className="glass-card" style={{ padding: 16 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                          <div style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: "50%",
+                            background: acc.avatarUrl ? `url(${acc.avatarUrl})` : "var(--gradient-primary)",
+                            backgroundSize: "cover",
+                            backgroundPosition: "center",
+                          }} />
+                          <div>
+                            <div style={{ fontSize: 13, fontWeight: 600 }}>{acc.displayName || acc.username}</div>
+                            <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4 }}>
+                              {meta?.icon} @{acc.username} · Just now
+                            </div>
+                          </div>
+                        </div>
+                        <div style={{ fontSize: 14, lineHeight: 1.6, color: content ? "var(--text-primary)" : "var(--text-muted)", whiteSpace: "pre-wrap" }}>
+                          {content ? (
+                            <ReactMarkdown
+                              components={{
+                                p: ({ children }) => <p style={{ margin: "4px 0" }}>{children}</p>,
+                                strong: ({ children }) => <strong style={{ fontWeight: 700 }}>{children}</strong>,
+                                ul: ({ children }) => <ul style={{ paddingLeft: 18, margin: "4px 0", listStyleType: "disc" }}>{children}</ul>,
+                                ol: ({ children }) => <ol style={{ paddingLeft: 18, margin: "4px 0", listStyleType: "decimal" }}>{children}</ol>,
+                                li: ({ children }) => <li style={{ margin: "2px 0" }}>{children}</li>,
+                              }}
+                            >
+                              {content}
+                            </ReactMarkdown>
+                          ) : (
+                            "Your post will appear here..."
+                          )}
+                        </div>
+
+                        {/* Media rendering in preview */}
+                        {mediaUrls.map((url, idx) => {
+                          const isVideo = url.endsWith(".mp4") || url.includes("video/upload") || url.includes("/video");
+                          return (
+                            <div key={idx} style={{ marginTop: 10, borderRadius: 6, overflow: "hidden", border: "1px solid var(--border)", background: "#000" }}>
+                              {isVideo ? (
+                                <video src={url} controls style={{ width: "100%", display: "block" }} />
+                              ) : (
+                                <img src={url} alt="Preview" style={{ width: "100%", display: "block" }} />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

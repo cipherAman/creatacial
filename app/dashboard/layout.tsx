@@ -1,0 +1,299 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  HomeIcon, ChartIcon, ComposeIcon, CalendarIcon, SparklesIcon,
+  InboxIcon, ImageIcon, SettingsIcon, BellIcon, SearchIcon,
+  ZapIcon, UsersIcon, LogoutIcon, PlusIcon,
+} from "@/components/icons";
+import { gql } from "@/lib/graphql-client";
+import { authClient } from "@/lib/auth-client";
+
+const navItems = [
+  { href: "/dashboard", icon: <HomeIcon size={18} />, label: "Overview" },
+  { href: "/dashboard/analytics", icon: <ChartIcon size={18} />, label: "Analytics" },
+  { href: "/dashboard/compose", icon: <ComposeIcon size={18} />, label: "Compose" },
+  { href: "/dashboard/calendar", icon: <CalendarIcon size={18} />, label: "Calendar" },
+  { href: "/dashboard/ai", icon: <SparklesIcon size={18} />, label: "AI Assistant" },
+  { href: "/dashboard/inbox", icon: <InboxIcon size={18} />, label: "Inbox" },
+  { href: "/dashboard/media", icon: <ImageIcon size={18} />, label: "Media" },
+  { href: "/dashboard/accounts", icon: <UsersIcon size={18} />, label: "Accounts" },
+];
+
+const bottomItems = [
+  { href: "/dashboard/settings", icon: <SettingsIcon size={18} />, label: "Settings" },
+];
+
+interface UserProfile {
+  id: string;
+  name: string | null;
+  email: string;
+  avatarUrl: string | null;
+}
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    async function loadUser() {
+      let token = localStorage.getItem("session_token");
+      if (!token) {
+        try {
+          const { data: sessionData } = await authClient.getSession();
+          if (sessionData?.session?.token) {
+            token = sessionData.session.token;
+            localStorage.setItem("session_token", token);
+          }
+        } catch (err) {
+          console.error("Failed to fetch session from Better Auth Client:", err);
+        }
+      }
+
+      if (!token) {
+        window.location.href = "/login";
+        return;
+      }
+
+      try {
+        const data = await gql<{ me: UserProfile; unreadNotificationCount: number }>(`
+          query GetDashboardUser {
+            me {
+              id
+              name
+              email
+              avatarUrl
+            }
+            unreadNotificationCount
+          }
+        `);
+        setUser(data.me);
+        setUnreadNotifications(data.unreadNotificationCount);
+      } catch (err) {
+        console.error("Failed to load user session info", err);
+        localStorage.removeItem("session_token");
+        document.cookie = "session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+        document.cookie = "better-auth.session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+        window.location.href = "/login";
+      }
+    }
+    loadUser();
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await authClient.signOut();
+      await gql(`
+        mutation LogoutUser {
+          logout
+        }
+      `);
+    } catch (err) {
+      console.error("Error calling logout mutation", err);
+    } finally {
+      localStorage.removeItem("session_token");
+      document.cookie = "session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+      document.cookie = "better-auth.session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+      window.location.href = "/login";
+    }
+  };
+
+  const getInitials = () => {
+    if (!user) return "U";
+    if (user.name) {
+      const parts = user.name.split(" ");
+      return parts.map((p) => p[0]).join("").toUpperCase().slice(0, 2);
+    }
+    return user.email[0]?.toUpperCase() || "U";
+  };
+
+  return (
+    <div className="dashboard-shell">
+      <div className="mesh-bg" />
+
+      {isSidebarOpen && (
+        <button
+          type="button"
+          className="sidebar-backdrop"
+          aria-label="Close navigation menu"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+
+      <aside className={`sidebar ${isSidebarOpen ? "sidebar-open" : ""}`}>
+        <div style={{ padding: "20px 20px 16px", display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{
+            width: 32, height: 32, borderRadius: 8,
+            background: "var(--gradient-primary)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <ZapIcon size={16} />
+          </div>
+          <span style={{ fontSize: 18, fontWeight: 700, color: "var(--text-primary)" }}>Creatacial</span>
+        </div>
+
+        <div style={{ padding: "0 12px 12px" }}>
+          <Link
+            href="/dashboard/compose"
+            className="btn btn-primary"
+            style={{ width: "100%", justifyContent: "center", fontSize: 13, padding: "10px 16px" }}
+            onClick={() => setIsSidebarOpen(false)}
+          >
+            <PlusIcon size={16} />
+            New Post
+          </Link>
+        </div>
+
+        <nav style={{ flex: 1, padding: "4px 0", overflowY: "auto" }}>
+          {navItems.map((item) => {
+            const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`sidebar-link ${isActive ? "sidebar-link-active" : ""}`}
+                onClick={() => setIsSidebarOpen(false)}
+              >
+                <span style={{ opacity: isActive ? 1 : 0.7 }}>{item.icon}</span>
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div style={{ borderTop: "1px solid var(--border)", padding: "8px 0" }}>
+          {bottomItems.map((item) => {
+            const isActive = pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`sidebar-link ${isActive ? "sidebar-link-active" : ""}`}
+                onClick={() => setIsSidebarOpen(false)}
+              >
+                <span style={{ opacity: isActive ? 1 : 0.7 }}>{item.icon}</span>
+                {item.label}
+              </Link>
+            );
+          })}
+          <button
+            onClick={handleLogout}
+            className="sidebar-link"
+            style={{ width: "calc(100% - 24px)", border: "none", background: "none", textAlign: "left", color: "var(--error)", cursor: "pointer" }}
+          >
+            <LogoutIcon size={18} />
+            Logout
+          </button>
+        </div>
+
+        <div style={{
+          padding: "12px 16px",
+          borderTop: "1px solid var(--border)",
+          display: "flex", alignItems: "center", gap: 10,
+        }}>
+          <div style={{
+            width: 32, height: 32, borderRadius: "var(--radius-full)",
+            background: "linear-gradient(135deg, var(--primary-500), var(--violet-500))",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: 13, fontWeight: 600, color: "#fff",
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundImage: user?.avatarUrl ? `url(${user.avatarUrl})` : "none",
+          }}>
+            {!user?.avatarUrl && getInitials()}
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {user ? (user.name || user.email) : "Loading..."}
+            </div>
+            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Free Plan</div>
+          </div>
+        </div>
+      </aside>
+
+      <div className="dashboard-content">
+        <header className="topbar">
+          <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+            <button
+              type="button"
+              className="mobile-menu-button btn btn-ghost btn-icon"
+              onClick={() => setIsSidebarOpen((open) => !open)}
+              aria-label={isSidebarOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={isSidebarOpen}
+            >
+              <span aria-hidden="true" className="hamburger-lines">
+                <span />
+                <span />
+                <span />
+              </span>
+            </button>
+
+            <div style={{ position: "relative", maxWidth: 400, flex: 1, minWidth: 0 }}>
+              <input
+                type="text"
+                placeholder="Search posts, accounts, analytics..."
+                className="input"
+                style={{
+                  paddingLeft: 36,
+                  background: "var(--bg-surface)",
+                  fontSize: 13,
+                  height: 38,
+                  width: "100%",
+                }}
+              />
+              <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", pointerEvents: "none", display: "flex", alignItems: "center" }}>
+                <SearchIcon size={16} />
+              </span>
+            </div>
+          </div>
+
+          <div className="topbar-actions" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <Link href="/dashboard/inbox" className="btn btn-ghost btn-icon" style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+              <BellIcon size={18} />
+              {unreadNotifications > 0 && (
+                <span style={{
+                  position: "absolute", top: 6, right: 6,
+                  width: 8, height: 8, borderRadius: "50%",
+                  background: "var(--error)", border: "2px solid var(--bg-base)",
+                }} />
+              )}
+            </Link>
+
+            <Link href="/dashboard/compose" className="btn btn-primary btn-sm dashboard-compose-button" style={{ marginLeft: 8 }}>
+              <PlusIcon size={14} />
+              Compose
+            </Link>
+          </div>
+        </header>
+
+        <main style={{ flex: 1, padding: 24, position: "relative", zIndex: 1, display: "flex", flexDirection: "column" }}>
+          {user ? children : (
+            <div style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 16,
+            }}>
+              <div className="animate-spin" style={{
+                width: 24,
+                height: 24,
+                borderRadius: "50%",
+                border: "2px solid rgba(255,255,255,0.1)",
+                borderTopColor: "var(--primary-500)",
+              }} />
+              <span style={{ fontSize: 13, color: "var(--text-muted)", letterSpacing: "0.05em" }}>
+                Verifying session...
+              </span>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

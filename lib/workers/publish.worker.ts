@@ -1,0 +1,109 @@
+// ─── Publish Worker ─────────────────────────────────────
+// Processes post publishing jobs — picks up scheduled/queued posts
+// and publishes them via the social provider layer.
+
+import { Worker } from "bullmq";
+import { QUEUES } from "@/lib/constants";
+import { prisma } from "@/lib/prisma";
+import { SocialService } from "@/lib/services/social.service";
+import { getProvider } from "@/lib/providers";
+import { enqueueNotification } from "@/lib/queues";
+import type { PublishJobData } from "@/lib/queues";
+
+const connection = {
+  host: process.env.REDIS_HOST || "localhost",
+  port: parseInt(process.env.REDIS_PORT || "6379"),
+};
+
+export const publishWorker = new Worker<PublishJobData>(
+  QUEUES.PUBLISH,
+  async (job) => {
+    const { postPlatformId, accountId, content, mediaUrls } = job.data;
+
+    // Get platform info
+    const account = await prisma.socialAccount.findUnique({
+      where: { id: accountId },
+      select: { platform: true, userId: true },
+    });
+    if (!account) throw new Error(`Account ${accountId} not found`);
+
+    // Update status to PUBLISHING
+    await prisma.postPlatform.update({
+      where: { id: postPlatformId },
+      data: { status: "PUBLISHING" },
+    });
+
+    try {
+      // Get decrypted token
+      const accessToken = await SocialService.getAccessToken(accountId);
+      const provider = getProvider(account.platform);
+
+      // Publish via provider or mock if using a demo account
+      let result;
+      if (accessToken === "mock_access_token") {
+        result = {
+          platformPostId: `mock_${account.platform.toLowerCase()}_${Date.now()}`,
+          url: account.platform === "TWITTER"
+            ? "https://x.com/demo_creator/status/mock"
+            : account.platform === "YOUTUBE"
+            ? "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+            : `https://${account.platform.toLowerCase()}.com/demo_creator`,
+        };
+      } else {
+        result = await provider.publish(accessToken, { content, mediaUrls });
+      }
+
+      // Update with success
+      await prisma.postPlatform.update({
+        where: { id: postPlatformId },
+        data: {
+          status: "PUBLISHED",
+          platformPostId: result.platformPostId,
+          publishedAt: new Date(),
+        },
+      });
+
+      // Notify user
+      await enqueueNotification({
+        userId: account.userId,
+        type: "POST_PUBLISHED",
+        title: "Post published!",
+        body: `Your post was published to ${account.platform}`,
+        channels: ["in_app"],
+        data: { postPlatformId, url: result.url },
+      });
+
+      return result;
+    } catch (error) {
+      // Update with failure
+      await prisma.postPlatform.update({
+        where: { id: postPlatformId },
+        data: {
+          status: "FAILED",
+          error: error instanceof Error ? error.message : "Unknown error",
+          retryCount: { increment: 1 },
+        },
+      });
+
+      // Notify user of failure
+      await enqueueNotification({
+        userId: account.userId,
+        type: "POST_FAILED",
+        title: "Post failed to publish",
+        body: `Failed to publish to ${account.platform}: ${error instanceof Error ? error.message : "Unknown error"}`,
+        channels: ["in_app", "email"],
+      });
+
+      throw error; // Re-throw for BullMQ retry
+    }
+  },
+  {
+    connection,
+    concurrency: 5,
+    limiter: { max: 10, duration: 60000 }, // 10 jobs per minute
+  }
+);
+
+publishWorker.on("failed", (job, err) => {
+  console.error(`[PublishWorker] Job ${job?.id} failed:`, err.message);
+});

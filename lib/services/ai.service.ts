@@ -1,0 +1,229 @@
+// ─── AI Service ─────────────────────────────────────────
+// Provides content generation, sentiment analysis, and chat
+// capabilities using the Vercel AI SDK with multi-provider support.
+
+import { AI } from "@/lib/constants";
+import { prisma } from "@/lib/prisma";
+import { AppError } from "@/lib/utils/errors";
+import { generateText } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createAnthropic } from "@ai-sdk/anthropic";
+
+// ─── Provider Registry ──────────────────────────────────
+
+const openai = createOpenAI({
+  apiKey: process.env.OPENAI_API_KEY || "",
+  baseURL: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
+});
+
+const google = createGoogleGenerativeAI({
+  apiKey: process.env.GOOGLE_API_KEY || "",
+});
+
+const anthropic = createAnthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY || "",
+});
+
+function getModel() {
+  if (process.env.OPENAI_API_KEY) return openai(AI.DEFAULT_MODEL || "gpt-4");
+  if (process.env.GOOGLE_API_KEY) return google("gemini-3.5-flash");
+  if (process.env.ANTHROPIC_API_KEY) return anthropic("claude-sonnet-4-20250514");
+  throw new AppError(
+    "AI service not configured — set OPENAI_API_KEY, GOOGLE_API_KEY, or ANTHROPIC_API_KEY",
+    503,
+    "AI_NOT_CONFIGURED"
+  );
+}
+
+// ─── Types ──────────────────────────────────────────────
+
+export interface AiGenerateInput {
+  prompt: string;
+  platform?: string;
+  tone?: string;
+  maxLength?: number;
+}
+
+export interface AiChatInput {
+  chatId?: string;
+  userId: string;
+  message: string;
+}
+
+// ─── Service ────────────────────────────────────────────
+
+export class AiService {
+  /**
+   * Generate social media content.
+   */
+  static async generateContent(input: AiGenerateInput): Promise<string> {
+    const systemPrompt = `${AI.SYSTEM_PROMPT}
+${input.platform ? `Platform: ${input.platform}` : ""}
+${input.tone ? `Tone: ${input.tone}` : ""}
+${input.maxLength ? `Max length: ${input.maxLength} characters` : ""}
+IMPORTANT: Respond ONLY with the final social media post content ready to be published. Do NOT include any introductions, options lists, bulleted choices, quotes, explanations, or conversational preamble. Return only the post text itself.`;
+
+    return this._completion(systemPrompt, input.prompt);
+  }
+
+  /**
+   * Chat with AI assistant.
+   */
+  static async chat(input: AiChatInput) {
+    let chatId = input.chatId;
+    if (!chatId) {
+      const chat = await prisma.aiChat.create({
+        data: { userId: input.userId, title: input.message.slice(0, 100) },
+      });
+      chatId = chat.id;
+    }
+
+    await prisma.aiMessage.create({
+      data: { chatId, role: "user", content: input.message },
+    });
+
+    const history = await prisma.aiMessage.findMany({
+      where: { chatId },
+      orderBy: { createdAt: "asc" },
+      take: 20,
+    });
+
+    const messages = history.map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    }));
+
+    const response = await this._chatCompletion(AI.SYSTEM_PROMPT, messages);
+
+    await prisma.aiMessage.create({
+      data: { chatId, role: "assistant", content: response },
+    });
+
+    return { chatId, response };
+  }
+
+  /**
+   * Analyze sentiment of text.
+   */
+  static async analyzeSentiment(text: string): Promise<{ score: number; label: string }> {
+    const result = await this._completion(
+      'Analyze the sentiment. Respond ONLY with JSON: {"score": <-1 to 1>, "label": "positive|neutral|negative"}',
+      text
+    );
+    try {
+      return JSON.parse(result);
+    } catch {
+      return { score: 0, label: "neutral" };
+    }
+  }
+
+  /**
+   * Suggest hashtags for content.
+   */
+  static async suggestHashtags(content: string, platform?: string): Promise<string[]> {
+    const result = await this._completion(
+      `Suggest 5-10 relevant hashtags for ${platform || "social media"}. Respond ONLY with a JSON array of strings.`,
+      content
+    );
+    try {
+      return JSON.parse(result);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Get user's chat history.
+   */
+  static async getUserChats(userId: string) {
+    return prisma.aiChat.findMany({
+      where: { userId },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+      select: { id: true, title: true, createdAt: true, updatedAt: true },
+    });
+  }
+
+  static async getChatMessages(chatId: string) {
+    return prisma.aiMessage.findMany({
+      where: { chatId },
+      orderBy: { createdAt: "asc" },
+    });
+  }
+
+  // ─── Internal ─────────────────────────────────────────
+
+  private static async _completion(system: string, user: string): Promise<string> {
+    return this._chatCompletion(system, [{ role: "user", content: user }]);
+  }
+
+  private static async _chatCompletion(
+    system: string,
+    messages: { role: "user" | "assistant"; content: string }[]
+  ): Promise<string> {
+    try {
+      const model = getModel();
+
+      const { text } = await generateText({
+        model,
+        system,
+        messages,
+        temperature: AI.TEMPERATURE,
+      });
+
+      return text;
+    } catch (error: any) {
+      console.warn("AI completion failed or not configured, using mock fallback:", error?.message || error);
+      const lastMessage = messages[messages.length - 1]?.content || "";
+      return getMockAiResponse(lastMessage);
+    }
+  }
+}
+
+function getMockAiResponse(prompt: string): string {
+  const p = prompt.toLowerCase();
+  
+  const hingesKeywords = ["bhai", "karo", "kaise", "likho", "likh", "kya", "yaar", "bol", "mast", "post", "hinglish"];
+  if (hingesKeywords.some(kw => p.includes(kw))) {
+    return `Arre bhai! Bilkul, main aapke liye ekdam mast social media post likh deta hoon. 
+
+Aap mujhe topic batao (jaise tech trends, growth hacking, ya general update), aur kis platform ke liye likhna hai (Twitter, LinkedIn, ya Instagram). Fir hum solid copy ready kar denge! 😎`;
+  }
+
+  if (p.includes("thread") || p.includes("twitter") || p.includes("x post")) {
+    return `1/5 AI is moving faster than ever. If you're not integrating it into your daily social media workflow, you're falling behind. Here's a breakdown of how to supercharge your reach using Creatacial. 👇
+
+2/5 Consistency is key, but quality wins. Use our AI Generator to draft multiple versions of your posts, analyze which tone performs best for your audience, and schedule them ahead.
+
+3/5 Cross-platform syndication: Don't just post to one platform. Customize the content style for LinkedIn (professional), X (concise), and Instagram (visual).
+
+4/5 Use analytics to drive decisions. Look at peak engagement times, top-performing formats, and demographic splits. Stop guessing. Start measuring.
+
+5/5 Ready to scale? Let's write some content today. Tell me what topic you want to write about next!`;
+  }
+  
+  if (p.includes("instagram") || p.includes("caption") || p.includes("image")) {
+    return `Unlock the future of content creation with AI-powered analytics. 🚀 Connect, schedule, and scale your brand across all platforms seamlessly. 
+
+Which feature are you most excited to try? Let us know below! 👇
+
+#ContentCreator #SocialMediaManager #AI #Creatacial #DigitalMarketing #GrowthHacking`;
+  }
+  
+  if (p.includes("linkedin") || p.includes("post") || p.includes("professional")) {
+    return `Are you still manually posting to every social media channel? 
+
+In 2026, automation is no longer a luxury—it's a requirement to remain competitive. Here are three key strategies we've learned building Creatacial:
+
+1. **Decouple creation and publishing**: Spend 2 hours scheduling your weekly queue instead of interrupting your workday.
+2. **Double down on high-performing channels**: Tailor the same core message into distinct formats (professional vs short-form).
+3. **Audit continuously**: Iterate based on reach, not just likes.
+
+What is your biggest bottleneck when scaling social channels? Let's discuss in the comments.
+
+#SocialMediaSaaS #LinkedInGrowth #AIOptimization #BusinessStrategy`;
+  }
+
+  return `Unlock the future of content creation with Creatacial. 🚀 Connect, schedule, and scale your brand across all platforms seamlessly. Let's build together!`;
+}
