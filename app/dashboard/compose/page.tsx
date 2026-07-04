@@ -505,15 +505,15 @@ export default function ComposePage() {
                 marginTop: 12,
                 marginBottom: 12,
                 padding: 16,
-                background: "rgba(99,102,241,0.06)",
-                border: "1px solid rgba(99,102,241,0.2)",
+                background: "var(--bg-card)",
+                border: "1px solid var(--border)",
                 borderRadius: "var(--radius-md)",
                 display: "flex",
                 flexDirection: "column",
                 gap: 12
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: "var(--primary-400)", display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 6 }}>
                     <SparklesIcon size={14} /> AI Assistant Co-pilot
                   </div>
                   <button
@@ -600,37 +600,37 @@ export default function ComposePage() {
                 marginTop: 16,
                 marginBottom: 16,
                 padding: 20,
-                background: "rgba(255, 0, 0, 0.03)",
-                border: "1px solid rgba(255, 0, 0, 0.15)",
+                background: "var(--bg-card)",
+                border: "1px solid var(--border)",
                 borderRadius: "var(--radius-md)",
                 display: "flex",
                 flexDirection: "column",
                 gap: 16
               }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid rgba(255, 0, 0, 0.1)", paddingBottom: 10 }}>
-                  <div style={{ color: "#FF0000", display: "flex", alignItems: "center" }}>
-                    <YoutubeIcon size={20} />
+                <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid var(--border)", paddingBottom: 10 }}>
+                  <div style={{ color: "var(--text-secondary)", display: "flex", alignItems: "center" }}>
+                    <YoutubeIcon size={18} />
                   </div>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>YouTube Video Settings</span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>YouTube Video Settings</span>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, flexWrap: "wrap" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
                   <div style={{ gridColumn: "span 2" }}>
-                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
                       Video Title <span style={{ color: "var(--error)" }}>*</span>
                     </label>
                     <input
                       type="text"
                       className="input"
                       style={{ fontSize: 13, height: 38 }}
-                      placeholder="Enter a catchy title for your YouTube video..."
+                      placeholder="Enter YouTube video title..."
                       value={videoTitle}
                       onChange={(e) => setVideoTitle(e.target.value)}
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
                       Tags / Keywords <span style={{ fontSize: 10, fontWeight: 400, color: "var(--text-muted)" }}>(comma-separated)</span>
                     </label>
                     <input
@@ -645,7 +645,7 @@ export default function ComposePage() {
 
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                      <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
                         Privacy Status
                       </label>
                       <select
@@ -661,7 +661,7 @@ export default function ComposePage() {
                     </div>
 
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                      <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
                         Category
                       </label>
                       <select
