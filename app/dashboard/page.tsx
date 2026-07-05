@@ -12,7 +12,7 @@ import { gql } from "@/lib/graphql-client";
 // ─── Platform Metadata Mapping ──────────────────────────
 
 const platformMetadata: Record<string, { icon: any; color: string; bg: string; name: string }> = {
-  TWITTER: { icon: <TwitterIcon size={20} />, color: "#fff", bg: "rgba(255,255,255,0.06)", name: "X (Twitter)" },
+  TWITTER: { icon: <TwitterIcon size={20} />, color: "#000", bg: "rgba(0,0,0,0.06)", name: "X (Twitter)" },
   INSTAGRAM: { icon: <InstagramIcon size={20} />, color: "#E4405F", bg: "rgba(228,64,95,0.08)", name: "Instagram" },
   YOUTUBE: { icon: <YoutubeIcon size={20} />, color: "#FF0000", bg: "rgba(255,0,0,0.08)", name: "YouTube" },
   LINKEDIN: { icon: <LinkedInIcon size={20} />, color: "#0A66C2", bg: "rgba(10,102,194,0.08)", name: "LinkedIn" },
@@ -348,7 +348,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               accounts.map((acc) => {
-                const meta = platformMetadata[acc.platform] || { icon: null, color: "#fff", bg: "rgba(255,255,255,0.06)", name: acc.platform };
+                const meta = platformMetadata[acc.platform] || { icon: null, color: "#000", bg: "rgba(0,0,0,0.06)", name: acc.platform };
                 return (
                   <div key={acc.id} className="glass-card" style={{
                     padding: "12px 14px", display: "flex", alignItems: "center", gap: 12,

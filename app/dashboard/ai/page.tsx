@@ -5,18 +5,14 @@ import { SparklesIcon, TrashIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
 import ReactMarkdown from "react-markdown";
 
-const suggestions = [
-  "Write a viral Twitter thread about AI trends",
-  "Create an Instagram caption for a product launch",
-  "Generate YouTube video title ideas for tech content",
-  "Draft a LinkedIn post about industry insights",
-];
+
 
 interface ChatMessage {
   id: string;
   role: string;
   content: string;
   isError?: boolean;
+  animate?: boolean;
 }
 
 interface ChatPreview {
@@ -40,25 +36,44 @@ export default function AiPage() {
       content: "Hey! I'm your AI content assistant. I can help you generate posts, suggest hashtags, analyze sentiment, optimize content for engagement, and more. What would you like to create?"
     }
   ]);
+  const [userName, setUserName] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchingChats, setFetchingChats] = useState(true);
   const [isChatListOpen, setIsChatListOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
 
   // Load chat history & lists
   useEffect(() => {
     async function loadChats() {
       try {
-        const data = await gql<{ aiChats: ChatPreview[] }>(`
-          query GetAiChats {
+        const data = await gql<{ aiChats: ChatPreview[], aiSuggestions: string[], me: { name: string } }>(`
+          query GetAiData {
             aiChats {
               id
               title
             }
+            aiSuggestions
+            me {
+              name
+            }
           }
         `);
         setChats(data.aiChats);
+        setSuggestions(data.aiSuggestions || []);
+        
+        const fetchedName = data.me?.name?.split(" ")[0] || "there";
+        setUserName(fetchedName);
+
         if (data.aiChats.length > 0 && data.aiChats[0]) {
           setChatId(data.aiChats[0].id);
+        } else {
+          setMessages([
+            {
+              id: "welcome",
+              role: "assistant",
+              content: `Hey ${fetchedName}! I'm your AI content assistant. I can help you generate posts, suggest hashtags, analyze sentiment, optimize content for engagement, and more. What would you like to create?`
+            }
+          ]);
         }
       } catch (err) {
         console.error("Failed to load chat history", err);
@@ -94,6 +109,14 @@ export default function AiPage() {
     loadMessages();
   }, [chatId]);
 
+  // Auto-scroll to bottom when messages or loading state changes
+  useEffect(() => {
+    const panel = document.querySelector('.ai-chat-panel');
+    if (panel) {
+      panel.scrollTop = panel.scrollHeight;
+    }
+  }, [messages, loading]);
+
   const handleSend = async (text?: string) => {
     const input = text || message;
     if (!input.trim()) return;
@@ -122,6 +145,7 @@ export default function AiPage() {
         id: getTempId("temp-a"),
         role: "assistant",
         content: data.aiChat.response,
+        animate: true,
       };
       setMessages((prev) => [...prev, assistantMsg]);
 
@@ -186,7 +210,7 @@ export default function AiPage() {
             {
               id: "welcome",
               role: "assistant",
-              content: "Hey! I'm your AI content assistant. I can help you generate posts, suggest hashtags, analyze sentiment, optimize content for engagement, and more. What would you like to create?"
+              content: `Hey ${userName || "there"}! I'm your AI content assistant. I can help you generate posts, suggest hashtags, analyze sentiment, optimize content for engagement, and more. What would you like to create?`
             }
           ]);
         }
@@ -202,7 +226,7 @@ export default function AiPage() {
       {
         id: "welcome",
         role: "assistant",
-        content: "Hey! I'm your AI content assistant. I can help you generate posts, suggest hashtags, analyze sentiment, optimize content for engagement, and more. What would you like to create?"
+        content: `Hey ${userName || "there"}! I'm your AI content assistant. I can help you generate posts, suggest hashtags, analyze sentiment, optimize content for engagement, and more. What would you like to create?`
       }
     ]);
     setIsChatListOpen(false);
@@ -213,7 +237,7 @@ export default function AiPage() {
       {isChatListOpen && <button type="button" className="ai-sidebar-backdrop" aria-label="Close chat history" onClick={() => setIsChatListOpen(false)} />}
 
       {/* Sidebar - Chat List */}
-      <div className={`card ai-sidebar ${isChatListOpen ? "ai-sidebar-open" : ""}`} style={{ display: "flex", flexDirection: "column", padding: 14, overflowY: "auto" }}>
+      <div className={`card ai-sidebar ${isChatListOpen ? "ai-sidebar-open" : ""}`} style={{ display: "flex", flexDirection: "column", padding: 14, overflowY: "auto", height: "100%", minHeight: 0 }}>
         <button
           onClick={handleNewChat}
           className="btn btn-primary btn-sm"
@@ -237,7 +261,7 @@ export default function AiPage() {
                   alignItems: "center",
                   justifyContent: "space-between",
                   borderRadius: "var(--radius-sm)",
-                  background: chatId === c.id ? "rgba(99,102,241,0.1)" : "transparent",
+                  background: chatId === c.id ? "var(--bg-hover)" : "transparent",
                   paddingRight: 6,
                   width: "100%",
                 }}
@@ -250,7 +274,7 @@ export default function AiPage() {
                   style={{
                     textAlign: "left",
                     padding: "8px 10px",
-                    color: chatId === c.id ? "var(--primary-400)" : "var(--text-secondary)",
+                    color: chatId === c.id ? "var(--text-primary)" : "var(--text-secondary)",
                     background: "none",
                     border: "none",
                     cursor: "pointer",
@@ -293,7 +317,7 @@ export default function AiPage() {
       </div>
 
       {/* Main chat area */}
-      <div className="ai-main" style={{ display: "flex", flexDirection: "column", width: "100%", minWidth: 0 }}>
+      <div className="ai-main" style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", minWidth: 0, minHeight: 0 }}>
         <div className="animate-fade-in ai-header" style={{ marginBottom: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             <button
@@ -329,19 +353,23 @@ export default function AiPage() {
                 background: msg.isError
                   ? "rgba(239, 68, 68, 0.1)"
                   : msg.role === "user"
-                  ? "var(--primary-600)"
-                  : "var(--bg-elevated)",
+                  ? "var(--text-primary)"
+                  : "var(--bg-hover)",
                 border: msg.isError
                   ? "1px solid rgba(239, 68, 68, 0.3)"
                   : msg.role === "user"
                   ? "none"
-                  : "1px solid var(--border)",
-                color: msg.isError ? "var(--error)" : "inherit",
+                  : "none",
+                color: msg.isError
+                  ? "var(--error)"
+                  : msg.role === "user"
+                  ? "var(--bg-base)"
+                  : "var(--text-primary)",
                 fontSize: 14,
                 lineHeight: 1.6,
               }}>
                 {msg.isError && <span style={{ fontWeight: 600, display: "block", marginBottom: 4 }}>Error</span>}
-                <MarkdownRenderer content={msg.content} />
+                <AnimatedMarkdownRenderer content={msg.content} animate={msg.animate} />
               </div>
             </div>
           ))}
@@ -371,7 +399,7 @@ export default function AiPage() {
         )}
 
         {/* Input */}
-        <div className="ai-input-row" style={{ display: "flex", gap: 10 }}>
+        <div className="ai-input-row dashed-zone" style={{ display: "flex", gap: 10, alignItems: "center", background: "var(--bg-card)", padding: 12, borderRadius: "var(--radius-lg)" }}>
           <input
             type="text"
             className="input"
@@ -379,9 +407,9 @@ export default function AiPage() {
             value={message}
             onChange={e => setMessage(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleSend()}
-            style={{ flex: 1 }}
+            style={{ flex: 1, border: "none", boxShadow: "none", background: "transparent", padding: "8px 4px", fontSize: 14 }}
           />
-          <button className="btn btn-primary" onClick={() => handleSend()} disabled={loading || !message.trim()}>
+          <button className="btn btn-primary" style={{ height: "40px", padding: "0 20px" }} onClick={() => handleSend()} disabled={loading || !message.trim()}>
             <SparklesIcon size={16} /> Generate
           </button>
         </div>
@@ -397,6 +425,49 @@ function PlusIcon({ size = 16 }) {
       <line x1="12" y1="5" x2="12" y2="19"></line>
       <line x1="5" y1="12" x2="19" y2="12"></line>
     </svg>
+  );
+}
+
+function AnimatedMarkdownRenderer({ content, animate }: { content: string; animate?: boolean }) {
+  const [displayed, setDisplayed] = useState(animate ? "" : content);
+
+  useEffect(() => {
+    if (!animate) {
+      setDisplayed(content);
+      return;
+    }
+    
+    // Reset if content changes but animate is true
+    setDisplayed("");
+    let i = 0;
+    const timer = setInterval(() => {
+      i++;
+      setDisplayed(content.slice(0, i));
+      if (i >= content.length) {
+        clearInterval(timer);
+      }
+    }, 12);
+
+    return () => clearInterval(timer);
+  }, [content, animate]);
+
+  // Auto-scroll during typing animation
+  useEffect(() => {
+    if (animate) {
+      const panel = document.querySelector('.ai-chat-panel');
+      if (panel) {
+        panel.scrollTop = panel.scrollHeight;
+      }
+    }
+  }, [displayed, animate]);
+
+  return (
+    <>
+      <MarkdownRenderer content={displayed} />
+      {animate && displayed.length < content.length && (
+        <span style={{ display: "inline-block", width: 4, height: 14, background: "var(--primary-500)", marginLeft: 2, verticalAlign: "middle", animation: "blink 1s step-end infinite" }} />
+      )}
+    </>
   );
 }
 

@@ -34,6 +34,18 @@ export async function GET(
   // Verify CSRF state
   const state = request.nextUrl.searchParams.get("state");
   const storedState = request.cookies.get("oauth_state")?.value;
+
+  // Check for platform error first (before state check) — Meta sends error_code + error_message
+  const errorCode = request.nextUrl.searchParams.get("error_code");
+  const errorMessage =
+    request.nextUrl.searchParams.get("error_message") ||
+    request.nextUrl.searchParams.get("error_description") ||
+    "Authorization denied";
+  if (errorCode) {
+    dashboardUrl.searchParams.set("error", errorMessage);
+    return NextResponse.redirect(dashboardUrl);
+  }
+
   if (!state || state !== storedState) {
     dashboardUrl.searchParams.set("error", "invalid_state");
     return NextResponse.redirect(dashboardUrl);
@@ -42,8 +54,7 @@ export async function GET(
   // Get authorization code
   const code = request.nextUrl.searchParams.get("code");
   if (!code) {
-    const errorDesc = request.nextUrl.searchParams.get("error_description") || "Authorization denied";
-    dashboardUrl.searchParams.set("error", errorDesc);
+    dashboardUrl.searchParams.set("error", errorMessage);
     return NextResponse.redirect(dashboardUrl);
   }
 

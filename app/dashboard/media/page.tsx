@@ -23,6 +23,8 @@ export default function MediaPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [selectedAsset, setSelectedAsset] = useState<MediaAsset | null>(null);
+  const [copySuccess, setCopySuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchAssets = async () => {
@@ -207,7 +209,7 @@ export default function MediaPage() {
         </p>
       </div>
 
-      {/* Media grid */}
+       {/* Media grid */}
       {assets.length === 0 ? (
         <div className="card text-center" style={{ padding: 48 }}>
           <p style={{ color: "var(--text-secondary)", fontSize: 14 }}>No media assets uploaded yet.</p>
@@ -219,8 +221,9 @@ export default function MediaPage() {
             return (
               <div
                 key={item.id}
+                onClick={() => setSelectedAsset(item)}
                 className={`glass-card card-interactive animate-fade-in-up stagger-${Math.min(i + 1, 6)}`}
-                style={{ padding: 0, overflow: "hidden", position: "relative" }}
+                style={{ padding: 0, overflow: "hidden", position: "relative", cursor: "pointer" }}
               >
                 <div style={{
                   height: 140,
@@ -265,6 +268,7 @@ export default function MediaPage() {
                       justifyContent: "center",
                       cursor: "pointer",
                       boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+                      zIndex: 10
                     }}
                   >
                     <TrashIcon size={14} />
@@ -282,6 +286,146 @@ export default function MediaPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Lightbox / Preview Modal */}
+      {selectedAsset && (
+        <div
+          onClick={() => {
+            setSelectedAsset(null);
+            setCopySuccess(false);
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0, 0, 0, 0.85)",
+            backdropFilter: "blur(8px)",
+            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+            animation: "fade-in 0.2s ease-out"
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "var(--bg-card)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-lg)",
+              maxWidth: 800,
+              width: "100%",
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 0.8fr)",
+              overflow: "hidden",
+              boxShadow: "var(--shadow-lg)",
+              maxHeight: "85vh"
+            }}
+          >
+            {/* Left side: Media Preview */}
+            <div style={{
+              background: "#000",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              minHeight: 300,
+              maxHeight: "85vh",
+              position: "relative"
+            }}>
+              {(selectedAsset.type === "VIDEO" || selectedAsset.mimeType.startsWith("video/")) ? (
+                <video
+                  src={selectedAsset.url}
+                  controls
+                  autoPlay
+                  style={{ maxWidth: "100%", maxHeight: "80vh", objectFit: "contain" }}
+                />
+              ) : (
+                <img
+                  src={selectedAsset.url}
+                  alt={selectedAsset.fileName}
+                  style={{ maxWidth: "100%", maxHeight: "80vh", objectFit: "contain" }}
+                />
+              )}
+            </div>
+
+            {/* Right side: Information & Actions */}
+            <div style={{
+              padding: 24,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              borderLeft: "1px solid var(--border)",
+              background: "var(--bg-surface)"
+            }}>
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-all" }}>
+                    {selectedAsset.fileName}
+                  </h3>
+                  <button
+                    onClick={() => {
+                      setSelectedAsset(null);
+                      setCopySuccess(false);
+                    }}
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 18 }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13, marginBottom: 24 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid var(--border)", paddingBottom: 6 }}>
+                    <span style={{ color: "var(--text-secondary)" }}>Type</span>
+                    <span style={{ fontWeight: 500 }}>{selectedAsset.mimeType}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid var(--border)", paddingBottom: 6 }}>
+                    <span style={{ color: "var(--text-secondary)" }}>File Size</span>
+                    <span style={{ fontWeight: 500 }}>{formatSize(selectedAsset.size)}</span>
+                  </div>
+                  {selectedAsset.width && selectedAsset.height && (
+                    <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid var(--border)", paddingBottom: 6 }}>
+                      <span style={{ color: "var(--text-secondary)" }}>Dimensions</span>
+                      <span style={{ fontWeight: 500 }}>{selectedAsset.width} × {selectedAsset.height} px</span>
+                    </div>
+                  )}
+                  <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid var(--border)", paddingBottom: 6 }}>
+                    <span style={{ color: "var(--text-secondary)" }}>Uploaded</span>
+                    <span style={{ fontWeight: 500 }}>{formatDate(selectedAsset.createdAt)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(selectedAsset.url);
+                      setCopySuccess(true);
+                      setTimeout(() => setCopySuccess(false), 2000);
+                    } catch (err) {
+                      console.error("Failed to copy URL", err);
+                    }
+                  }}
+                  className="btn btn-secondary"
+                  style={{ width: "100%", justifyContent: "center" }}
+                >
+                  {copySuccess ? "✓ Copied Link" : "📋 Copy File URL"}
+                </button>
+                <a
+                  href={selectedAsset.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-primary"
+                  style={{ width: "100%", justifyContent: "center", textDecoration: "none", display: "inline-flex" }}
+                >
+                  🌐 Open in New Tab
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

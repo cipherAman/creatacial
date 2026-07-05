@@ -27,6 +27,7 @@ export const schema = createSchema<GqlContext>({
       unreadNotificationCount: Int!
       aiChats: [AiChatPreview!]!
       aiChatMessages(chatId: String!): [AiMessage!]!
+      aiSuggestions: [String!]!
       workspaces: [WorkspaceMembership!]!
       plans: [Plan!]!
       socialAccounts: [SocialAccount!]!
@@ -255,6 +256,11 @@ export const schema = createSchema<GqlContext>({
         return AiService.getChatMessages(args.chatId);
       },
 
+      aiSuggestions: async (_root, _args, ctx) => {
+        const { user } = requireAuth(ctx);
+        return AiService.getSuggestions(user.id, user.name || undefined);
+      },
+
       workspaces: async (_root, _args, ctx) => {
         const { user } = requireAuth(ctx);
         return WorkspaceService.getUserWorkspaces(user.id);
@@ -430,7 +436,7 @@ export const schema = createSchema<GqlContext>({
         if (!isWithinLimit) {
           throw new LimitExceededError("You have reached your daily AI credit limit allowed by your plan.");
         }
-        return AiService.chat({ userId: user.id, message: args.message, chatId: args.chatId });
+        return AiService.chat({ userId: user.id, userName: user.name || undefined, message: args.message, chatId: args.chatId });
       },
 
       aiGenerateContent: async (_root, args: { prompt: string; platform?: string; tone?: string }, ctx) => {

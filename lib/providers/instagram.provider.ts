@@ -12,7 +12,8 @@ import {
 import { PlatformError } from "@/lib/utils/errors";
 
 const GRAPH_API = "https://graph.instagram.com/v21.0";
-const FB_GRAPH = "https://graph.facebook.com/v21.0";
+const IG_AUTH_URL = "https://api.instagram.com/oauth/authorize";
+const IG_TOKEN_URL = "https://api.instagram.com/oauth/access_token";
 
 export class InstagramProvider extends BaseSocialProvider {
   readonly platform = "INSTAGRAM";
@@ -127,15 +128,14 @@ export class InstagramProvider extends BaseSocialProvider {
     const params = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      scope: "instagram_basic,instagram_content_publish,instagram_manage_insights",
+      scope: "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights",
       response_type: "code",
       state,
     });
-    return `${FB_GRAPH}/dialog/oauth?${params}`;
+    return `${IG_AUTH_URL}?${params}`;
   }
-
   async exchangeCode(code: string) {
-    const res = await fetch(`${GRAPH_API}/oauth/access_token`, {
+    const res = await fetch(IG_TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -151,7 +151,7 @@ export class InstagramProvider extends BaseSocialProvider {
     const profile = await this.getProfile(tokens.access_token);
     return {
       accessToken: tokens.access_token,
-      refreshToken: tokens.access_token, // IG uses long-lived tokens
+      refreshToken: tokens.access_token,
       expiresAt: new Date(Date.now() + (tokens.expires_in || 5184000) * 1000),
       profile,
     };

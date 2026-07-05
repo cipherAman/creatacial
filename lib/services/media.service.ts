@@ -86,7 +86,8 @@ export class MediaService {
 
     // Delete from Cloudinary
     if (asset.publicId) {
-      await this._deleteFromCloudinary(asset.publicId);
+      const resourceType = asset.type === "VIDEO" ? "video" : "image";
+      await this._deleteFromCloudinary(asset.publicId, resourceType);
     }
 
     await prisma.mediaAsset.delete({ where: { id: assetId } });
@@ -138,14 +139,18 @@ export class MediaService {
     }
   }
 
-  private static async _deleteFromCloudinary(publicId: string): Promise<void> {
+  private static async _deleteFromCloudinary(publicId: string, resourceType: string = "image"): Promise<void> {
     if (!this.cloudName) return;
     try {
       await new Promise((resolve, reject) => {
-        cloudinary.uploader.destroy(publicId, (error, result) => {
-          if (error) reject(error);
-          else resolve(result);
-        });
+        cloudinary.uploader.destroy(
+          publicId,
+          { resource_type: resourceType },
+          (error, result) => {
+            if (error) reject(error);
+            else resolve(result);
+          }
+        );
       });
     } catch (err) {
       console.error("[MediaService] Failed to delete from Cloudinary:", err);

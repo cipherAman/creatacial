@@ -407,8 +407,8 @@ export default function InboxPage() {
                     style={{
                       padding: 12,
                       borderRadius: "var(--radius-md)",
-                      border: isSelected ? "1px solid var(--primary-500)" : "1px solid var(--border)",
-                      background: isSelected ? "rgba(99,102,241,0.06)" : "var(--bg-card)",
+                      border: isSelected ? "1px solid var(--text-primary)" : "1px solid var(--border)",
+                      background: isSelected ? "var(--bg-hover)" : "var(--bg-card)",
                       cursor: "pointer",
                       transition: "all var(--transition-fast)",
                     }}
@@ -434,7 +434,7 @@ export default function InboxPage() {
           {/* Conversation Detail View */}
           <div className="card inbox-detail" style={{ display: "flex", flexDirection: "column", padding: 0, overflow: "hidden", minWidth: 0 }}>
             {selectedComment ? (
-              <div style={{ display: "flex", flexDirection: "column", height: "100%", flex: 1 }}>
+              <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 112px)", minHeight: 0 }}>
                 {/* Header */}
                 <div style={{ padding: 16, borderBottom: "1px solid var(--border)", background: "var(--bg-elevated)" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
@@ -477,7 +477,7 @@ export default function InboxPage() {
                     }}>
                       👤
                     </div>
-                    <div className="inbox-message-bubble" style={{ background: "var(--bg-input)", padding: 12, borderRadius: "0 12px 12px 12px", maxWidth: "80%", border: "1px solid var(--border)" }}>
+                    <div className="inbox-message-bubble" style={{ background: "var(--bg-hover)", padding: 12, borderRadius: "0 12px 12px 12px", maxWidth: "80%", border: "none" }}>
                       <p style={{ fontSize: 13, lineHeight: 1.5 }}>{selectedComment.text}</p>
                       <span style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 6, display: "block" }}>{formatDate(selectedComment.createdAt)}</span>
                     </div>
@@ -497,15 +497,15 @@ export default function InboxPage() {
                           </div>
                         )}
                         <div className="inbox-message-bubble" style={{
-                          background: isUser ? "var(--primary-600)" : "var(--bg-input)",
-                          color: isUser ? "#fff" : "var(--text-primary)",
+                          background: isUser ? "var(--text-primary)" : "var(--bg-hover)",
+                          color: isUser ? "var(--bg-base)" : "var(--text-primary)",
                           padding: 12,
                           borderRadius: isUser ? "12px 0 12px 12px" : "0 12px 12px 12px",
                           maxWidth: "80%",
-                          border: isUser ? "none" : "1px solid var(--border)"
+                          border: "none"
                         }}>
                           <p style={{ fontSize: 13, lineHeight: 1.5 }}>{r.text}</p>
-                          <span style={{ fontSize: 10, color: isUser ? "rgba(255,255,255,0.7)" : "var(--text-muted)", marginTop: 6, display: "block" }}>
+                          <span style={{ fontSize: 10, color: isUser ? "rgba(0,0,0,0.5)" : "var(--text-muted)", marginTop: 6, display: "block" }}>
                             {formatDate(r.createdAt)}
                           </span>
                         </div>
@@ -570,28 +570,24 @@ export default function InboxPage() {
                 )}
 
                 {/* Reply Footer Input */}
-                <div className="inbox-reply-footer" style={{ padding: 12, borderTop: "1px solid var(--border)", background: "var(--bg-elevated)", display: "flex", gap: 10, alignItems: "center" }}>
-                  <textarea
+                <div className="inbox-reply-footer dashed-zone" style={{ padding: 12, background: "var(--bg-elevated)", display: "flex", gap: 10, alignItems: "center" }}>
+                  <input
+                    type="text"
+                    className="input"
                     placeholder={`Reply to @${selectedComment.authorUsername}...`}
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     style={{
                       flex: 1,
-                      height: 38,
-                      minHeight: 38,
-                      maxHeight: 100,
-                      padding: "8px 12px",
+                      height: 40,
+                      padding: "0 14px",
                       background: "var(--bg-input)",
-                      border: "1px solid var(--border)",
                       borderRadius: "var(--radius-sm)",
                       color: "var(--text-primary)",
                       fontSize: 13,
-                      fontFamily: "var(--font-sans)",
-                      resize: "none",
-                      outline: "none"
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
+                      if (e.key === "Enter") {
                         e.preventDefault();
                         handleSendReply();
                       }
@@ -602,7 +598,7 @@ export default function InboxPage() {
                     disabled={!replyText.trim()}
                     className="btn btn-primary"
                     type="button"
-                    style={{ padding: "8px 16px", fontSize: 12, height: 38 }}
+                    style={{ padding: "0 20px", fontSize: 13, height: 40 }}
                   >
                     Reply
                   </button>

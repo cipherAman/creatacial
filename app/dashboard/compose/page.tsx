@@ -14,12 +14,12 @@ interface SocialAccount {
   isActive: boolean;
 }
 
-const platformMeta: Record<string, { icon: any; maxLen: number; name: string }> = {
-  TWITTER: { name: "X", icon: <TwitterIcon size={16} />, maxLen: 280 },
-  INSTAGRAM: { name: "Instagram", icon: <InstagramIcon size={16} />, maxLen: 2200 },
-  LINKEDIN: { name: "LinkedIn", icon: <LinkedInIcon size={16} />, maxLen: 3000 },
-  FACEBOOK: { name: "Facebook", icon: <FacebookIcon size={16} />, maxLen: 63206 },
-  YOUTUBE: { name: "YouTube", icon: <YoutubeIcon size={16} />, maxLen: 5000 },
+const platformMeta: Record<string, { icon: any; maxLen: number; name: string; color: string }> = {
+  TWITTER: { name: "X", icon: <TwitterIcon size={16} />, maxLen: 280, color: "#000" },
+  INSTAGRAM: { name: "Instagram", icon: <InstagramIcon size={16} />, maxLen: 2200, color: "#E4405F" },
+  LINKEDIN: { name: "LinkedIn", icon: <LinkedInIcon size={16} />, maxLen: 3000, color: "#0A66C2" },
+  FACEBOOK: { name: "Facebook", icon: <FacebookIcon size={16} />, maxLen: 63206, color: "#1877F2" },
+  YOUTUBE: { name: "YouTube", icon: <YoutubeIcon size={16} />, maxLen: 5000, color: "#FF0000" },
 };
 
 const MOCK_DEMO_ACCOUNTS: SocialAccount[] = [
@@ -421,15 +421,15 @@ export default function ComposePage() {
                     className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-secondary"}`}
                     style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}
                   >
-                    {meta.icon}
+                    <span style={{ color: meta.color }}>{meta.icon}</span>
                     <span>{meta.name} ({acc.username})</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Textarea */}
             <textarea
+              className="dashed-zone"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="What's on your mind? Write your post here..."
@@ -438,7 +438,7 @@ export default function ComposePage() {
                 minHeight: 200,
                 padding: 16,
                 background: "var(--bg-input)",
-                border: "1px solid var(--border)",
+                boxShadow: "none",
                 borderRadius: "var(--radius-md)",
                 color: "var(--text-primary)",
                 fontSize: 15,
@@ -501,12 +501,12 @@ export default function ComposePage() {
 
             {/* AI Assistant helper panel */}
             {showAiHelper && (
-              <div className="animate-fade-in" style={{
+              <div className="animate-fade-in dashed-zone" style={{
                 marginTop: 12,
                 marginBottom: 12,
                 padding: 16,
-                background: "var(--bg-card)",
-                border: "1px solid var(--border)",
+                background: "var(--bg-elevated)",
+                boxShadow: "none",
                 borderRadius: "var(--radius-md)",
                 display: "flex",
                 flexDirection: "column",
@@ -535,7 +535,7 @@ export default function ComposePage() {
                     <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>Prompt / Instruction</label>
                     <input
                       type="text"
-                      className="input"
+                      className="input dashed-zone"
                       style={{ fontSize: 13, height: 36 }}
                       placeholder="e.g. Write a thread about next-gen AI trends..."
                       value={aiPrompt}
@@ -546,8 +546,8 @@ export default function ComposePage() {
                   <div style={{ width: 140 }}>
                     <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>Tone</label>
                     <select
-                      className="input"
-                      style={{ fontSize: 13, height: 36, padding: "0 8px", background: "var(--bg-input)", color: "inherit", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)" }}
+                      className="input dashed-zone"
+                      style={{ fontSize: 13, height: 36, padding: "0 8px", background: "var(--bg-input)", color: "var(--text-primary)", borderRadius: "var(--radius-sm)" }}
                       value={aiTone}
                       onChange={(e) => setAiTone(e.target.value)}
                       disabled={aiLoading}
@@ -596,12 +596,12 @@ export default function ComposePage() {
 
             {/* YouTube Specific Settings */}
             {isYouTubeSelected && (
-              <div className="animate-fade-in" style={{
+              <div className="animate-fade-in dashed-zone" style={{
                 marginTop: 16,
                 marginBottom: 16,
                 padding: 20,
-                background: "var(--bg-card)",
-                border: "1px solid var(--border)",
+                background: "var(--bg-elevated)",
+                boxShadow: "none",
                 borderRadius: "var(--radius-md)",
                 display: "flex",
                 flexDirection: "column",
@@ -621,7 +621,7 @@ export default function ComposePage() {
                     </label>
                     <input
                       type="text"
-                      className="input"
+                      className="input dashed-zone"
                       style={{ fontSize: 13, height: 38 }}
                       placeholder="Enter YouTube video title..."
                       value={videoTitle}
@@ -635,7 +635,7 @@ export default function ComposePage() {
                     </label>
                     <input
                       type="text"
-                      className="input"
+                      className="input dashed-zone"
                       style={{ fontSize: 13, height: 38 }}
                       placeholder="e.g. tech, coding, nextjs"
                       value={videoTags}
@@ -649,8 +649,8 @@ export default function ComposePage() {
                         Privacy Status
                       </label>
                       <select
-                        className="input"
-                        style={{ fontSize: 13, height: 38, padding: "0 8px", background: "var(--bg-input)", color: "inherit", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", width: "100%" }}
+                        className="input dashed-zone"
+                        style={{ fontSize: 13, height: 38, padding: "0 8px", background: "var(--bg-input)", color: "var(--text-primary)", borderRadius: "var(--radius-sm)", width: "100%" }}
                         value={youtubePrivacy}
                         onChange={(e) => setYoutubePrivacy(e.target.value)}
                       >
@@ -665,8 +665,8 @@ export default function ComposePage() {
                         Category
                       </label>
                       <select
-                        className="input"
-                        style={{ fontSize: 13, height: 38, padding: "0 8px", background: "var(--bg-input)", color: "inherit", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", width: "100%" }}
+                        className="input dashed-zone"
+                        style={{ fontSize: 13, height: 38, padding: "0 8px", background: "var(--bg-input)", color: "var(--text-primary)", borderRadius: "var(--radius-sm)", width: "100%" }}
                         value={youtubeCategory}
                         onChange={(e) => setYoutubeCategory(e.target.value)}
                       >
@@ -736,7 +736,7 @@ export default function ComposePage() {
 
             {/* Schedule picker */}
             {scheduling && (
-              <div style={{ marginTop: 16, padding: 16, background: "var(--bg-elevated)", borderRadius: "var(--radius-md)", border: "1px solid var(--border)" }}>
+              <div className="dashed-zone" style={{ marginTop: 16, padding: 16, background: "var(--bg-elevated)", borderRadius: "var(--radius-md)" }}>
                 <label className="input-label" htmlFor="schedule-time" style={{ marginBottom: 8, display: "block" }}>Schedule for</label>
                 <input
                   id="schedule-time"
@@ -776,7 +776,7 @@ export default function ComposePage() {
                           <div>
                             <div style={{ fontSize: 13, fontWeight: 600 }}>{acc.displayName || acc.username}</div>
                             <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4 }}>
-                              {meta?.icon} @{acc.username} · Just now
+                              <span style={{ color: meta?.color }}>{meta?.icon}</span> @{acc.username} · Just now
                             </div>
                           </div>
                         </div>

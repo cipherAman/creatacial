@@ -125,7 +125,7 @@ export class FacebookProvider extends BaseSocialProvider {
     const params = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      scope: "public_profile,email,pages_show_list,pages_read_engagement,pages_manage_posts",
+      scope: "public_profile,pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish",
       response_type: "code",
       state,
     });
@@ -134,13 +134,17 @@ export class FacebookProvider extends BaseSocialProvider {
 
   async exchangeCode(code: string) {
     const res = await fetch(
-      `${GRAPH_API}/oauth/access_token?client_id=${this.clientId}&client_secret=${this.clientSecret}&redirect_uri=${this.redirectUri}&code=${code}`
+      `${GRAPH_API}/oauth/access_token?client_id=${this.clientId}&client_secret=${this.clientSecret}&redirect_uri=${encodeURIComponent(this.redirectUri)}&code=${code}`
     );
-    if (!res.ok) throw new PlatformError("Facebook", "Code exchange failed");
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new PlatformError("Facebook", `Code exchange failed: ${errBody}`);
+    }
     const tokens = await res.json();
     const profile = await this.getProfile(tokens.access_token);
     return {
       accessToken: tokens.access_token,
+      refreshToken: tokens.access_token, // FB uses long-lived tokens
       expiresAt: new Date(Date.now() + (tokens.expires_in || 5184000) * 1000),
       profile,
     };

@@ -16,7 +16,7 @@ interface SocialAccount {
 }
 
 const ALL_PLATFORMS = [
-  { key: "TWITTER", platform: "X (Twitter)", slug: "twitter", icon: <TwitterIcon size={22} />, color: "#fff", bg: "rgba(255,255,255,0.06)" },
+  { key: "TWITTER", platform: "X (Twitter)", slug: "twitter", icon: <TwitterIcon size={22} />, color: "#000", bg: "rgba(0,0,0,0.06)" },
   { key: "INSTAGRAM", platform: "Instagram", slug: "instagram", icon: <InstagramIcon size={22} />, color: "#E4405F", bg: "rgba(228,64,95,0.08)" },
   { key: "YOUTUBE", platform: "YouTube", slug: "youtube", icon: <YoutubeIcon size={22} />, color: "#FF0000", bg: "rgba(255,0,0,0.08)" },
   { key: "LINKEDIN", platform: "LinkedIn", slug: "linkedin", icon: <LinkedInIcon size={22} />, color: "#0A66C2", bg: "rgba(10,102,194,0.08)" },
@@ -126,7 +126,7 @@ export default function AccountsPage() {
               const meta = ALL_PLATFORMS.find(p => p.key === acc.platform);
               return (
                 <div key={acc.id} className="glass-card" style={{ padding: 20, display: "flex", alignItems: "center", gap: 16 }}>
-                  <div style={{ width: 48, height: 48, borderRadius: 12, background: meta?.bg || "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", color: meta?.color || "#fff" }}>
+                  <div style={{ width: 48, height: 48, borderRadius: 12, background: meta?.bg || "rgba(0,0,0,0.06)", display: "flex", alignItems: "center", justifyContent: "center", color: meta?.color || "#000" }}>
                     {meta?.icon || <UsersIcon size={22} />}
                   </div>
                   <div style={{ flex: 1 }}>

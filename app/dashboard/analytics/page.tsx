@@ -29,7 +29,7 @@ interface TimeSeriesPoint {
 }
 
 const platformMeta: Record<string, { icon: any; color: string; bg: string; name: string }> = {
-  TWITTER: { icon: <TwitterIcon size={18} />, color: "#fff", bg: "rgba(255,255,255,0.06)", name: "X (Twitter)" },
+  TWITTER: { icon: <TwitterIcon size={18} />, color: "#000", bg: "rgba(0,0,0,0.06)", name: "X (Twitter)" },
   INSTAGRAM: { icon: <InstagramIcon size={18} />, color: "#E4405F", bg: "rgba(228,64,95,0.08)", name: "Instagram" },
   YOUTUBE: { icon: <YoutubeIcon size={18} />, color: "#FF0000", bg: "rgba(255,0,0,0.08)", name: "YouTube" },
   LINKEDIN: { icon: <LinkedInIcon size={18} />, color: "#0A66C2", bg: "rgba(10,102,194,0.08)", name: "LinkedIn" },
@@ -227,7 +227,7 @@ export default function AnalyticsPage() {
             </div>
           ) : (
             accounts.map((p) => {
-              const meta = platformMeta[p.platform] || { icon: null, color: "#fff", bg: "rgba(255,255,255,0.06)", name: p.platform };
+              const meta = platformMeta[p.platform] || { icon: null, color: "#000", bg: "rgba(0,0,0,0.06)", name: p.platform };
               return (
                 <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
                   <div style={{ width: 36, height: 36, borderRadius: 8, background: meta.bg, display: "flex", alignItems: "center", justifyContent: "center", color: meta.color }}>

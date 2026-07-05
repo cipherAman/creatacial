@@ -6,6 +6,8 @@ import { AI } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/lib/utils/errors";
 import { generateText } from "ai";
+import { AnalyticsService } from "@/lib/services/analytics.service";
+import { cacheGet, cacheSet } from "@/lib/redis";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
@@ -48,6 +50,7 @@ export interface AiGenerateInput {
 export interface AiChatInput {
   chatId?: string;
   userId: string;
+  userName?: string;
   message: string;
 }
 
@@ -94,7 +97,22 @@ IMPORTANT: Respond ONLY with the final social media post content ready to be pub
       content: m.content,
     }));
 
-    const response = await this._chatCompletion(AI.SYSTEM_PROMPT, messages);
+    const stats = await AnalyticsService.getDashboardStats(input.userId);
+    const systemPromptWithContext = `${AI.SYSTEM_PROMPT}
+    
+=== USER ANALYTICS CONTEXT ===
+- User Name: ${input.userName || "Unknown"}
+- Total Followers: ${stats.totalFollowers} (${stats.followerGrowth.toFixed(1)}% growth)
+- Total Engagement: ${stats.totalEngagement} (${stats.engagementGrowth.toFixed(1)}% growth)
+- Total Reach: ${stats.totalReach}
+- Total Impressions: ${stats.totalImpressions}
+- Connected Accounts: ${stats.accountCount}
+- Scheduled Posts: ${stats.scheduledCount}
+- Total Posts: ${stats.postCount}
+
+You are an expert social media manager. Use the analytics above to answer user questions about their reach, followers, engagement, or overall account health. Address the user by name if appropriate.`;
+
+    const response = await this._chatCompletion(systemPromptWithContext, messages, stats);
 
     await prisma.aiMessage.create({
       data: { chatId, role: "assistant", content: response },
@@ -134,6 +152,44 @@ IMPORTANT: Respond ONLY with the final social media post content ready to be pub
   }
 
   /**
+   * Get contextual suggestions based on user stats.
+   */
+  static async getSuggestions(userId: string, userName?: string): Promise<string[]> {
+    const cacheKey = `ai_suggestions:${userId}`;
+    const cached = await cacheGet<string[]>(cacheKey);
+    if (cached) return cached;
+
+    const stats = await AnalyticsService.getDashboardStats(userId);
+    const systemPrompt = `You are a social media assistant. ${userName ? `You are talking to ${userName}. ` : ""}Based on the user's analytics:
+- Followers: ${stats.totalFollowers} (${stats.followerGrowth.toFixed(1)}% growth)
+- Engagement: ${stats.totalEngagement}
+- Connected Accounts: ${stats.accountCount}
+
+Provide exactly 4 short, actionable prompts the user can click to start a chat with you. Make them highly contextual to their analytics (e.g. if they have 0 accounts, suggest asking about how to connect accounts; if they have high growth, suggest a celebration post).
+Respond ONLY with a JSON array of 4 strings. No markdown formatting, no code blocks, just the JSON array.`;
+
+    try {
+      const result = await this._completion(systemPrompt, "Give me 4 suggestions.");
+      // In case it returns with markdown code blocks:
+      const cleanResult = result.replace(/```json/g, "").replace(/```/g, "").trim();
+      const parsed = JSON.parse(cleanResult);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        await cacheSet(cacheKey, parsed.slice(0, 4), 60 * 60 * 6); // 6 hours
+        return parsed.slice(0, 4);
+      }
+    } catch (e) {
+      console.error("Failed to generate dynamic suggestions", e);
+    }
+
+    return [
+      "Write a viral Twitter thread about AI trends",
+      "Create an Instagram caption for a product launch",
+      "Generate YouTube video title ideas for tech content",
+      "Draft a LinkedIn post about industry insights",
+    ];
+  }
+
+  /**
    * Get user's chat history.
    */
   static async getUserChats(userId: string) {
@@ -158,31 +214,43 @@ IMPORTANT: Respond ONLY with the final social media post content ready to be pub
     return this._chatCompletion(system, [{ role: "user", content: user }]);
   }
 
-  private static async _chatCompletion(
-    system: string,
-    messages: { role: "user" | "assistant"; content: string }[]
-  ): Promise<string> {
-    try {
-      const model = getModel();
-
-      const { text } = await generateText({
-        model,
-        system,
-        messages,
-        temperature: AI.TEMPERATURE,
-      });
-
-      return text;
-    } catch (error: any) {
-      console.warn("AI completion failed or not configured, using mock fallback:", error?.message || error);
-      const lastMessage = messages[messages.length - 1]?.content || "";
-      return getMockAiResponse(lastMessage);
+    private static async _chatCompletion(
+      system: string,
+      messages: { role: "user" | "assistant"; content: string }[],
+      stats?: any
+    ): Promise<string> {
+      try {
+        const model = getModel();
+  
+        const { text } = await generateText({
+          model,
+          system,
+          messages,
+          temperature: AI.TEMPERATURE,
+        });
+  
+        return text;
+      } catch (error: any) {
+        console.warn("AI completion failed or not configured, using mock fallback:", error?.message || error);
+        const lastMessage = messages[messages.length - 1]?.content || "";
+        return getMockAiResponse(lastMessage, stats);
+      }
     }
-  }
 }
 
-function getMockAiResponse(prompt: string): string {
+function getMockAiResponse(prompt: string, stats?: any): string {
   const p = prompt.toLowerCase();
+  
+  if (stats && (p.includes("analytic") || p.includes("follower") || p.includes("stat") || p.includes("reach") || p.includes("engagement"))) {
+    return `Here is a quick breakdown of your current analytics:
+
+- **Followers:** ${stats.totalFollowers} (${stats.followerGrowth.toFixed(1)}% growth)
+- **Engagement:** ${stats.totalEngagement} interactions
+- **Reach:** ${stats.totalReach} unique accounts
+- **Total Posts:** ${stats.postCount}
+
+You're seeing great growth! Let me know if you want me to write a post to celebrate these milestones.`;
+  }
   
   const hingesKeywords = ["bhai", "karo", "kaise", "likho", "likh", "kya", "yaar", "bol", "mast", "post", "hinglish"];
   if (hingesKeywords.some(kw => p.includes(kw))) {
