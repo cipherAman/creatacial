@@ -289,7 +289,7 @@ export default function SettingsPage() {
                 <input
                   id="settings-name"
                   type="text"
-                  className="input"
+                  className="input dashed-zone"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   style={{ maxWidth: 400 }}
@@ -300,7 +300,7 @@ export default function SettingsPage() {
                 <input
                   id="settings-email"
                   type="email"
-                  className="input"
+                  className="input dashed-zone"
                   value={profile?.email || ""}
                   disabled
                   style={{ maxWidth: 400, opacity: 0.6, cursor: "not-allowed" }}
@@ -311,7 +311,7 @@ export default function SettingsPage() {
                 <input
                   id="settings-avatar"
                   type="text"
-                  className="input"
+                  className="input dashed-zone"
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
                   placeholder="https://example.com/avatar.png"
@@ -489,7 +489,7 @@ export default function SettingsPage() {
                   <input
                     id="invite-email"
                     type="email"
-                    className="input"
+                    className="input dashed-zone"
                     placeholder="teammate@company.com"
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
@@ -499,7 +499,7 @@ export default function SettingsPage() {
                   <label className="input-label" htmlFor="invite-role">Role</label>
                   <select
                     id="invite-role"
-                    className="input"
+                    className="input dashed-zone"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value)}
                     style={{ width: 120, height: 38 }}
@@ -559,7 +559,7 @@ export default function SettingsPage() {
                   <input
                     id="key-name"
                     type="text"
-                    className="input"
+                    className="input dashed-zone"
                     placeholder="e.g. Zapier Connection"
                     value={newKeyName}
                     onChange={(e) => setNewKeyName(e.target.value)}
@@ -604,7 +604,7 @@ export default function SettingsPage() {
                 <input
                   id="curr-pwd"
                   type="password"
-                  className="input"
+                  className="input dashed-zone"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   style={{ maxWidth: 400 }}
@@ -616,7 +616,7 @@ export default function SettingsPage() {
                 <input
                   id="new-pwd"
                   type="password"
-                  className="input"
+                  className="input dashed-zone"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   style={{ maxWidth: 400 }}
@@ -628,7 +628,7 @@ export default function SettingsPage() {
                 <input
                   id="confirm-pwd"
                   type="password"
-                  className="input"
+                  className="input dashed-zone"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   style={{ maxWidth: 400 }}

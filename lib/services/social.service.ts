@@ -147,10 +147,15 @@ export class SocialService {
   /**
    * Get all connected accounts for a user (cached).
    */
-  static async getUserAccounts(userId: string) {
+  static async getUserAccounts(userId: string, noCache = false) {
     const cacheKey = `accounts:${userId}`;
-    const cached = await cacheGet<ReturnType<typeof this._fetchAccounts>>(cacheKey);
-    if (cached) return cached;
+    if (!noCache) {
+      const cached = await cacheGet<ReturnType<typeof this._fetchAccounts>>(cacheKey);
+      if (cached) return cached;
+    } else {
+      // Invalidate so next call also gets fresh data
+      await cacheDel(cacheKey);
+    }
 
     const accounts = await this._fetchAccounts(userId);
     await cacheSet(cacheKey, accounts, 300); // 5 min cache

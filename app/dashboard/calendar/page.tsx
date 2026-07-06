@@ -105,12 +105,12 @@ export default function CalendarPage() {
       <div className="card animate-fade-in-up stagger-1" style={{ overflow: "auto" }}>
         <div style={{ display: "grid", gridTemplateColumns: "60px repeat(7, 1fr)", minWidth: 800 }}>
           {/* Header */}
-          <div style={{ padding: "12px 8px", borderBottom: "1px solid var(--border)" }} />
+          <div style={{ padding: "12px 8px", borderBottom: "1px dashed var(--border-strong)" }} />
           {days.map((day, i) => (
             <div key={day} style={{
               padding: "12px", textAlign: "center",
-              borderBottom: "1px solid var(--border)",
-              borderLeft: "1px solid var(--border)",
+              borderBottom: "1px dashed var(--border-strong)",
+              borderLeft: "1px dashed var(--border-strong)",
               fontSize: 13, fontWeight: 600,
               color: i === (new Date().getDay() === 0 ? 6 : new Date().getDay() - 1) ? "var(--primary-400)" : "var(--text-secondary)",
             }}>
@@ -123,7 +123,7 @@ export default function CalendarPage() {
             <div key={`row-${hour}`} style={{ display: "contents" }}>
               <div style={{
                 padding: "20px 8px", fontSize: 11, color: "var(--text-muted)",
-                borderBottom: "1px solid var(--border)",
+                borderBottom: "1px dashed var(--border-strong)",
                 fontFamily: "var(--font-mono)",
               }}>
                 {hours[hour]}
@@ -135,8 +135,8 @@ export default function CalendarPage() {
                 return (
                   <div key={`${hour}-${dayIdx}`} style={{
                     padding: "4px",
-                    borderBottom: "1px solid var(--border)",
-                    borderLeft: "1px solid var(--border)",
+                    borderBottom: "1px dashed var(--border-strong)",
+                    borderLeft: "1px dashed var(--border-strong)",
                     minHeight: 80,
                   }}>
                     {dayPosts.map((post) => {

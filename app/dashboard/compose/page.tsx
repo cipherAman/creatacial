@@ -459,7 +459,7 @@ export default function ComposePage() {
             />
 
             {/* Media previews in editor */}
-            {mediaUrls.length > 0 && (
+            {(mediaUrls.length > 0 || uploading) && (
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12, marginBottom: 12 }}>
                 {mediaUrls.map((url, idx) => {
                   const isVideo = url.endsWith(".mp4") || url.includes("video/upload") || url.includes("/video");
@@ -496,6 +496,19 @@ export default function ComposePage() {
                     </div>
                   );
                 })}
+                {uploading && (
+                  <div className="animate-fade-in" style={{
+                    width: 80, height: 80, borderRadius: 6, border: "2px dashed var(--primary-500)", 
+                    display: "flex", flexDirection: "column", gap: 6, alignItems: "center", justifyContent: "center",
+                    background: "rgba(99,102,241,0.05)", color: "var(--primary-400)"
+                  }}>
+                    <div style={{
+                      width: 18, height: 18, borderRadius: "50%",
+                      border: "2px solid var(--primary-400)", borderTopColor: "transparent",
+                    }} className="animate-spin" />
+                    <span style={{ fontSize: 10, fontWeight: 700 }}>Uploading</span>
+                  </div>
+                )}
               </div>
             )}
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   HomeIcon, ChartIcon, ComposeIcon, CalendarIcon, SparklesIcon,
   InboxIcon, ImageIcon, SettingsIcon, BellIcon, SearchIcon,
@@ -35,9 +35,23 @@ interface UserProfile {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setIsSearchFocused(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   useEffect(() => {
     async function loadUser() {
@@ -232,11 +246,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </span>
             </button>
 
-            <div style={{ position: "relative", maxWidth: 400, flex: 1, minWidth: 0 }}>
+            <div ref={searchRef} style={{ position: "relative", maxWidth: 400, flex: 1, minWidth: 0 }}>
               <input
                 type="text"
                 placeholder="Search posts, accounts, analytics..."
                 className="input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setIsSearchFocused(true)}
                 style={{
                   paddingLeft: 36,
                   background: "var(--bg-surface)",
@@ -248,6 +265,54 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", pointerEvents: "none", display: "flex", alignItems: "center" }}>
                 <SearchIcon size={16} />
               </span>
+
+              {isSearchFocused && searchQuery && (
+                <div style={{
+                  position: "absolute",
+                  top: "calc(100% + 8px)",
+                  left: 0,
+                  right: 0,
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-md)",
+                  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
+                  zIndex: 100,
+                  maxHeight: 300,
+                  overflowY: "auto",
+                  padding: 8
+                }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", padding: "4px 8px 8px" }}>Pages</div>
+                  <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+                    {[...navItems, ...bottomItems]
+                      .filter(i => i.label.toLowerCase().includes(searchQuery.toLowerCase()))
+                      .map((item) => (
+                        <li key={item.href}>
+                          <button 
+                            onClick={() => {
+                              router.push(item.href);
+                              setSearchQuery("");
+                              setIsSearchFocused(false);
+                            }}
+                            style={{ 
+                              display: "flex", alignItems: "center", gap: 12, padding: "8px 12px", 
+                              width: "100%", background: "transparent", border: "none", 
+                              color: "var(--text-primary)", fontSize: 14, cursor: "pointer", 
+                              textAlign: "left", borderRadius: "var(--radius-sm)" 
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.background = "var(--bg-hover)"}
+                            onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
+                          >
+                            <span style={{ color: "var(--text-muted)" }}>{item.icon}</span>
+                            {item.label}
+                          </button>
+                        </li>
+                      ))}
+                    {[...navItems, ...bottomItems].filter(i => i.label.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 && (
+                      <div style={{ padding: "12px 8px", fontSize: 13, color: "var(--text-muted)", textAlign: "center" }}>No results found for "{searchQuery}"</div>
+                    )}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
 

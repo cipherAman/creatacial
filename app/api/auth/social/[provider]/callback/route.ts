@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 // Forced recompile comment
 import { getProvider } from "@/lib/providers/index";
 import { SocialService } from "@/lib/services/social.service";
+import { AnalyticsService } from "@/lib/services/analytics.service";
 import { authenticateRequest, extractToken } from "@/lib/middleware/auth-guard";
 import type { Platform } from "@/generated/prisma/client";
 
@@ -109,7 +110,7 @@ export async function GET(
     }
 
     // Save encrypted tokens and account info to database
-    await SocialService.connectAccount(auth.user.id, {
+    const savedAccount = await SocialService.connectAccount(auth.user.id, {
       platform,
       platformId: result.profile.platformId,
       username: result.profile.username,
@@ -119,6 +120,21 @@ export async function GET(
       refreshToken: result.refreshToken,
       tokenExpiry: result.expiresAt,
     });
+
+    // Seed an initial AnalyticsSnapshot from the profile data so follower
+    // counts appear immediately without waiting for the worker to run.
+    if (result.profile.followers != null) {
+      AnalyticsService.saveSnapshot(savedAccount.id, {
+        followers: result.profile.followers ?? 0,
+        following: result.profile.following ?? 0,
+        totalPosts: result.profile.totalPosts ?? 0,
+        engagement: 0,
+        reach: 0,
+        impressions: 0,
+      }).catch((err) =>
+        console.warn(`[OAuth Callback] Failed to seed analytics snapshot for ${slug}:`, err?.message)
+      );
+    }
 
     dashboardUrl.searchParams.set("success", slug);
     const res = NextResponse.redirect(dashboardUrl);

@@ -29,6 +29,7 @@ export default function LandingPage() {
             <Link href="#publish">Publish</Link>
             <Link href="#analyze">Analyze</Link>
             <Link href="#schedule">Schedule</Link>
+            <Link href="/docs">Docs</Link>
           </nav>
 
           <div className="lp-nav-right">
@@ -298,6 +299,7 @@ export default function LandingPage() {
           <div className="lp-footer-links">
             <Link href="#publish">Features</Link>
             <Link href="/login">Pricing</Link>
+            <Link href="/docs">Docs</Link>
             <span>Privacy</span>
             <span>Terms</span>
           </div>
