@@ -14,6 +14,7 @@ import { MediaService } from "@/lib/services/media.service";
 import { EmailService } from "@/lib/services/email.service";
 import { prisma } from "@/lib/prisma";
 import { enqueuePublish, enqueueAnalytics } from "@/lib/queues";
+import { getProvider } from "@/lib/providers/index";
 import { requireAuth, type GqlContext } from "./context";
 import { LimitExceededError, AuthorizationError } from "@/lib/utils/errors";
 
@@ -23,6 +24,7 @@ export const schema = createSchema<GqlContext>({
       me: User
       dashboardStats: DashboardStats
       followerTimeSeries(days: Int): [TimeSeriesPoint!]!
+      accountAnalytics(accountId: String!, days: Int): AccountAnalytics
       notifications(unreadOnly: Boolean, limit: Int): [Notification!]!
       unreadNotificationCount: Int!
       aiChats: [AiChatPreview!]!
@@ -30,7 +32,7 @@ export const schema = createSchema<GqlContext>({
       aiSuggestions: [String!]!
       workspaces: [WorkspaceMembership!]!
       plans: [Plan!]!
-      socialAccounts: [SocialAccount!]!
+      socialAccounts(noCache: Boolean): [SocialAccount!]!
       posts(status: String, limit: Int, offset: Int): [Post!]!
       post(id: String!): Post
       mediaAssets(limit: Int, offset: Int): [MediaAsset!]!
@@ -95,6 +97,8 @@ export const schema = createSchema<GqlContext>({
       totalImpressions: Int!
       followerGrowth: Float!
       engagementGrowth: Float!
+      reachGrowth: Float!
+      impressionsGrowth: Float!
       accountCount: Int!
       postCount: Int!
       scheduledCount: Int!
@@ -103,6 +107,24 @@ export const schema = createSchema<GqlContext>({
     type TimeSeriesPoint {
       date: String!
       value: Float!
+    }
+
+    type AccountAnalytics {
+      accountId: String!
+      followers: Int!
+      following: Int!
+      totalPosts: Int!
+      engagement: Float!
+      reach: Int!
+      impressions: Int!
+      clicks: Int!
+      shares: Int!
+      followerGrowth: Float!
+      engagementGrowth: Float!
+      reachGrowth: Float!
+      impressionsGrowth: Float!
+      postCount: Int!
+      timeSeries: [TimeSeriesPoint!]!
     }
 
     type Notification {
@@ -172,6 +194,7 @@ export const schema = createSchema<GqlContext>({
       connectedAt: String!
       tokenExpiry: String
       postCount: Int
+      followers: Int
     }
 
     type Post {
@@ -233,6 +256,11 @@ export const schema = createSchema<GqlContext>({
         return AnalyticsService.getFollowerTimeSeries(user.id, args.days ?? 30);
       },
 
+      accountAnalytics: async (_root, args: { accountId: string; days?: number }, ctx) => {
+        const { user } = requireAuth(ctx);
+        return AnalyticsService.getAccountAnalytics(user.id, args.accountId, args.days ?? 30);
+      },
+
       notifications: async (_root, args: { unreadOnly?: boolean; limit?: number }, ctx) => {
         const { user } = requireAuth(ctx);
         return NotificationService.getForUser(user.id, {
@@ -268,9 +296,22 @@ export const schema = createSchema<GqlContext>({
 
       plans: () => BillingService.getPlans(),
 
-      socialAccounts: async (_root, _args, ctx) => {
+      socialAccounts: async (_root, args: { noCache?: boolean }, ctx) => {
         const { user } = requireAuth(ctx);
-        const accounts = await SocialService.getUserAccounts(user.id);
+        const accounts = await SocialService.getUserAccounts(user.id, args.noCache ?? false);
+
+        // Batch-fetch the latest analytics snapshot for each account to get follower counts
+        const accountIds = accounts.map(a => a.id);
+        const snapshots = accountIds.length > 0
+          ? await prisma.analyticsSnapshot.findMany({
+              where: { accountId: { in: accountIds } },
+              orderBy: { date: "desc" },
+              distinct: ["accountId"],
+              select: { accountId: true, followers: true },
+            })
+          : [];
+        const followerMap = new Map(snapshots.map(s => [s.accountId, s.followers]));
+
         return accounts.map((a) => ({
           ...a,
           connectedAt: typeof a.connectedAt === "string" ? a.connectedAt : a.connectedAt.toISOString(),
@@ -278,8 +319,10 @@ export const schema = createSchema<GqlContext>({
             ? (typeof a.tokenExpiry === "string" ? a.tokenExpiry : a.tokenExpiry.toISOString())
             : null,
           postCount: a._count?.posts ?? 0,
+          followers: followerMap.get(a.id) ?? null,
         }));
       },
+
 
       posts: async (_root, args: { status?: string; limit?: number; offset?: number }, ctx) => {
         const { user } = requireAuth(ctx);
@@ -471,10 +514,34 @@ export const schema = createSchema<GqlContext>({
       },
 
       syncAccountAnalytics: async (_root, args: { accountId: string }, ctx) => {
-        requireAuth(ctx);
-        await enqueueAnalytics({ accountId: args.accountId, type: "full_sync" });
+        const { user } = requireAuth(ctx);
+
+        // Verify ownership
+        const account = await prisma.socialAccount.findFirst({
+          where: { id: args.accountId, userId: user.id, isActive: true },
+          select: { platform: true },
+        });
+        if (!account) throw new Error("Account not found");
+
+        // Sync directly inline — doesn't require the worker/Redis to be running
+        try {
+          const accessToken = await SocialService.getAccessToken(args.accountId);
+          const provider = getProvider(account.platform);
+          const isMock = accessToken === "mock_access_token";
+          const analytics = isMock
+            ? { followers: 1250, following: 340, totalPosts: 45, engagement: 5.6, reach: 8900, impressions: 12000 }
+            : await provider.getAnalytics(accessToken);
+          await AnalyticsService.saveSnapshot(args.accountId, analytics);
+        } catch (err) {
+          console.error(`[syncAccountAnalytics] Direct sync failed for ${args.accountId}:`, err);
+          // Best-effort queue job as fallback
+          enqueueAnalytics({ accountId: args.accountId, type: "full_sync" }).catch(() => {});
+          throw new Error("Analytics sync failed. Please try again.");
+        }
+
         return true;
       },
+
 
       createPost: async (
         _root,

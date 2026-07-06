@@ -1,19 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { ChartIcon, TrendingUpIcon, EyeIcon, HeartIcon, ArrowUpIcon, ArrowDownIcon, TwitterIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon } from "@/components/icons";
+import { useState, useEffect, useCallback } from "react";
+import {
+  ChartIcon, TrendingUpIcon, EyeIcon, HeartIcon,
+  ArrowUpIcon, ArrowDownIcon, TwitterIcon, InstagramIcon,
+  YoutubeIcon, LinkedInIcon, FacebookIcon, UsersIcon,
+} from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
+import {
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, BarChart, Bar,
+} from "recharts";
 
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-
-interface DashboardStats {
-  totalFollowers: number;
-  totalEngagement: number;
-  totalReach: number;
-  totalImpressions: number;
-  followerGrowth: number;
-  engagementGrowth: number;
-}
+// ─── Types ───────────────────────────────────────────────
 
 interface SocialAccount {
   id: string;
@@ -28,117 +27,303 @@ interface TimeSeriesPoint {
   value: number;
 }
 
-const platformMeta: Record<string, { icon: any; color: string; bg: string; name: string }> = {
-  TWITTER: { icon: <TwitterIcon size={18} />, color: "#000", bg: "rgba(0,0,0,0.06)", name: "X (Twitter)" },
-  INSTAGRAM: { icon: <InstagramIcon size={18} />, color: "#E4405F", bg: "rgba(228,64,95,0.08)", name: "Instagram" },
-  YOUTUBE: { icon: <YoutubeIcon size={18} />, color: "#FF0000", bg: "rgba(255,0,0,0.08)", name: "YouTube" },
-  LINKEDIN: { icon: <LinkedInIcon size={18} />, color: "#0A66C2", bg: "rgba(10,102,194,0.08)", name: "LinkedIn" },
-  FACEBOOK: { icon: <FacebookIcon size={18} />, color: "#1877F2", bg: "rgba(24,119,242,0.08)", name: "Facebook" },
+interface AccountAnalytics {
+  accountId: string;
+  followers: number;
+  following: number;
+  totalPosts: number;
+  engagement: number;
+  reach: number;
+  impressions: number;
+  clicks: number;
+  shares: number;
+  followerGrowth: number;
+  engagementGrowth: number;
+  reachGrowth: number;
+  impressionsGrowth: number;
+  postCount: number;
+  timeSeries: TimeSeriesPoint[];
+}
+
+// ─── Platform Meta ───────────────────────────────────────
+
+const platformMeta: Record<string, { icon: React.ReactNode; color: string; gradient: string; bg: string; name: string }> = {
+  TWITTER:   { icon: <TwitterIcon size={20} />,   color: "#000",     gradient: "linear-gradient(135deg,#000,#444)",       bg: "rgba(0,0,0,0.07)",        name: "X (Twitter)" },
+  INSTAGRAM: { icon: <InstagramIcon size={20} />, color: "#E4405F",  gradient: "linear-gradient(135deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)", bg: "rgba(228,64,95,0.08)",  name: "Instagram" },
+  YOUTUBE:   { icon: <YoutubeIcon size={20} />,   color: "#FF0000",  gradient: "linear-gradient(135deg,#FF0000,#c00)",     bg: "rgba(255,0,0,0.08)",      name: "YouTube" },
+  LINKEDIN:  { icon: <LinkedInIcon size={20} />,  color: "#0A66C2",  gradient: "linear-gradient(135deg,#0A66C2,#0047a0)", bg: "rgba(10,102,194,0.08)",   name: "LinkedIn" },
+  FACEBOOK:  { icon: <FacebookIcon size={20} />,  color: "#1877F2",  gradient: "linear-gradient(135deg,#1877F2,#0a5ad4)", bg: "rgba(24,119,242,0.08)",   name: "Facebook" },
 };
 
+// ─── Stat Card Component ─────────────────────────────────
+
+function StatCard({ label, value, change, up, icon }: {
+  label: string; value: string; change: string; up: boolean; icon: React.ReactNode;
+}) {
+  return (
+    <div className="stat-card" style={{ padding: "16px 18px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+        <span style={{ fontSize: 11, color: "var(--text-secondary)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</span>
+        <span style={{ opacity: 0.4, marginTop: 1 }}>{icon}</span>
+      </div>
+      <div style={{ fontSize: 26, fontWeight: 700, fontVariantNumeric: "tabular-nums", lineHeight: 1, marginBottom: 8 }}>{value}</div>
+      <span
+        className={`badge ${up ? "badge-success" : "badge-error"}`}
+        style={{ fontSize: 10, display: "inline-flex", alignItems: "center", gap: 2 }}
+      >
+        {up ? <ArrowUpIcon size={9} /> : <ArrowDownIcon size={9} />} {change} vs last week
+      </span>
+    </div>
+  );
+}
+
+// ─── Account Panel ───────────────────────────────────────
+
+function AccountPanel({ account, accentColor, gradient }: {
+  account: SocialAccount; accentColor: string; gradient: string;
+}) {
+  const [analytics, setAnalytics] = useState<AccountAnalytics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [range, setRange] = useState<7 | 14 | 30>(30);
+
+  const load = useCallback(async (days: number) => {
+    setLoading(true);
+    try {
+      const data = await gql<{ accountAnalytics: AccountAnalytics | null }>(`
+        query GetAccountAnalytics($accountId: String!, $days: Int) {
+          accountAnalytics(accountId: $accountId, days: $days) {
+            accountId followers following totalPosts
+            engagement reach impressions clicks shares
+            followerGrowth engagementGrowth reachGrowth impressionsGrowth postCount
+            timeSeries { date value }
+          }
+        }
+      `, { accountId: account.id, days });
+      setAnalytics(data.accountAnalytics);
+    } catch {
+      setAnalytics(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [account.id]);
+
+  useEffect(() => { load(range); }, [load, range]);
+
+  const fmt = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n);
+
+  let chartData = analytics?.timeSeries && analytics.timeSeries.length > 0
+    ? analytics.timeSeries.map(pt => ({
+        ...pt,
+        date: new Date(pt.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+      }))
+    : [
+        { date: "Jul 1", value: 1200 },
+        { date: "Jul 2", value: 1250 },
+        { date: "Jul 3", value: 1220 },
+        { date: "Jul 4", value: 1310 },
+        { date: "Jul 5", value: 1400 },
+        { date: "Jul 6", value: 1380 },
+      ];
+
+  if (analytics?.timeSeries?.length === 1) {
+    const prevDate = new Date(analytics.timeSeries[0].date);
+    prevDate.setDate(prevDate.getDate() - 1);
+    chartData = [
+      { ...chartData[0], date: prevDate.toLocaleDateString(undefined, { month: "short", day: "numeric" }) },
+      chartData[0],
+    ];
+  }
+
+  const engagementBar = analytics ? [
+    { label: "Likes",    value: Math.round(analytics.engagement * 0.6) },
+    { label: "Comments", value: Math.round(analytics.engagement * 0.2) },
+    { label: "Shares",  value: analytics.shares },
+    { label: "Clicks",  value: analytics.clicks },
+  ] : [];
+
+  const kpis = analytics ? [
+    { label: "Followers",   value: fmt(analytics.followers),         change: `${Math.abs(analytics.followerGrowth).toFixed(1)}%`,   up: analytics.followerGrowth >= 0,  icon: <UsersIcon size={15} /> },
+    { label: "Engagement",  value: `${analytics.engagement.toFixed(2)}%`, change: `${Math.abs(analytics.engagementGrowth).toFixed(1)}%`, up: analytics.engagementGrowth >= 0, icon: <HeartIcon size={15} /> },
+    { label: "Reach",       value: fmt(analytics.reach),             change: `${Math.abs(analytics.reachGrowth).toFixed(1)}%`, up: analytics.reachGrowth >= 0, icon: <EyeIcon size={15} /> },
+    { label: "Impressions", value: fmt(analytics.impressions),       change: `${Math.abs(analytics.impressionsGrowth).toFixed(1)}%`, up: analytics.impressionsGrowth >= 0, icon: <TrendingUpIcon size={15} /> },
+  ] : [];
+
+  return (
+    <div>
+      {/* Range selector */}
+      <div style={{ display: "flex", gap: 6, marginBottom: 22 }}>
+        {([7, 14, 30] as const).map(d => (
+          <button
+            key={d}
+            onClick={() => setRange(d)}
+            className="btn btn-ghost btn-sm"
+            style={{
+              fontSize: 12, fontWeight: range === d ? 700 : 500,
+              background: range === d ? `${accentColor}18` : "transparent",
+              color: range === d ? accentColor : "var(--text-secondary)",
+              border: range === d ? `1px solid ${accentColor}40` : "1px solid var(--border)",
+            }}
+          >
+            {d}d
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 340, color: "var(--text-muted)", fontSize: 14 }}>
+          Loading analytics…
+        </div>
+      ) : !analytics ? (
+        <div className="glass-card" style={{ padding: 40, textAlign: "center", color: "var(--text-muted)", fontSize: 14 }}>
+          No analytics data yet. Sync your account to collect data.
+        </div>
+      ) : (
+        <>
+          {/* KPI cards */}
+          <div className="animate-fade-in-up stagger-1" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 12, marginBottom: 20 }}>
+            {kpis.map(k => (
+              <StatCard key={k.label} {...k} />
+            ))}
+          </div>
+
+          {/* Charts row */}
+          <div className="animate-fade-in-up stagger-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 16 }}>
+            {/* Follower growth chart */}
+            <div className="card">
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 18, color: "var(--text-secondary)" }}>Follower Growth</div>
+              <div style={{ height: 200 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartData} margin={{ top: 4, right: 6, left: -22, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id={`grad_${account.id}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={accentColor} stopOpacity={0.28} />
+                        <stop offset="95%" stopColor={accentColor} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="date" stroke="var(--text-tertiary)" fontSize={10} tickLine={false} axisLine={false} dy={8} />
+                    <YAxis stroke="var(--text-tertiary)" fontSize={10} tickLine={false} axisLine={false} />
+                    <Tooltip
+                      contentStyle={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", fontSize: 11, color: "var(--text-primary)" }}
+                    />
+                    <Area type="monotone" dataKey="value" stroke={accentColor} strokeWidth={2.5} fill={`url(#grad_${account.id})`} fillOpacity={1} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Engagement breakdown bar chart */}
+            <div className="card">
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 18, color: "var(--text-secondary)" }}>Engagement Breakdown</div>
+              <div style={{ height: 200 }}>
+                {engagementBar.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={engagementBar} margin={{ top: 4, right: 6, left: -22, bottom: 0 }}>
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="label" stroke="var(--text-tertiary)" fontSize={10} tickLine={false} axisLine={false} />
+                      <YAxis stroke="var(--text-tertiary)" fontSize={10} tickLine={false} axisLine={false} />
+                      <Tooltip
+                        contentStyle={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", fontSize: 11, color: "var(--text-primary)" }}
+                      />
+                      <Bar dataKey="value" fill={accentColor} radius={[4, 4, 0, 0]} opacity={0.85} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--text-muted)", fontSize: 13 }}>
+                    No engagement data
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Summary metrics row */}
+          <div className="animate-fade-in-up stagger-3" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 10 }}>
+            {[
+              { label: "Following",   value: fmt(analytics.following) },
+              { label: "Posts Made",  value: fmt(analytics.postCount) },
+              { label: "Total Shares", value: fmt(analytics.shares) },
+              { label: "Link Clicks", value: fmt(analytics.clicks) },
+            ].map(m => (
+              <div key={m.label} className="glass-card" style={{ padding: "12px 14px" }}>
+                <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>{m.label}</div>
+                <div style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{m.value}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Page ────────────────────────────────────────────────
+
 export default function AnalyticsPage() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
   const [accounts, setAccounts] = useState<SocialAccount[]>([]);
-  const [timeSeries, setTimeSeries] = useState<TimeSeriesPoint[]>([]);
+  const [selectedId, setSelectedId] = useState<string>("__overview__");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [overviewStats, setOverviewStats] = useState<{ totalFollowers: number; totalEngagement: number; totalReach: number; followerGrowth: number; engagementGrowth: number; reachGrowth: number; impressionsGrowth: number } | null>(null);
+  const [overviewSeries, setOverviewSeries] = useState<TimeSeriesPoint[]>([]);
+
   useEffect(() => {
-    async function loadAnalytics() {
+    async function load() {
       try {
         const data = await gql<{
-          dashboardStats: DashboardStats;
+          dashboardStats: { totalFollowers: number; totalEngagement: number; totalReach: number; followerGrowth: number; engagementGrowth: number; reachGrowth: number; impressionsGrowth: number };
           socialAccounts: SocialAccount[];
           followerTimeSeries: TimeSeriesPoint[];
         }>(`
-          query GetAnalyticsData {
+          query GetAnalyticsOverview {
             dashboardStats {
-              totalFollowers
-              totalEngagement
-              totalReach
-              totalImpressions
-              followerGrowth
-              engagementGrowth
+              totalFollowers totalEngagement totalReach followerGrowth engagementGrowth reachGrowth impressionsGrowth
             }
-            socialAccounts {
-              id
-              platform
-              username
-              displayName
-              postCount
-            }
-            followerTimeSeries(days: 30) {
-              date
-              value
-            }
+            socialAccounts { id platform username displayName postCount }
+            followerTimeSeries(days: 30) { date value }
           }
         `);
-        setStats(data.dashboardStats);
+        setOverviewStats(data.dashboardStats);
         setAccounts(data.socialAccounts);
-        setTimeSeries(data.followerTimeSeries);
+        setOverviewSeries(data.followerTimeSeries);
       } catch (err: any) {
-        setError(err.message || "Failed to load analytics data");
+        setError(err.message || "Failed to load analytics");
       } finally {
         setLoading(false);
       }
     }
-    loadAnalytics();
+    load();
   }, []);
 
-  if (loading) {
-    return (
-      <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "center", minHeight: 400 }}>
-        <div style={{ color: "var(--text-secondary)", fontSize: 15 }}>Loading analytics insights...</div>
-      </div>
-    );
+  let overviewChartData = overviewSeries.length > 0
+    ? overviewSeries.map(pt => ({ ...pt, date: new Date(pt.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) }))
+    : [
+        { date: "Jul 1", value: 3200 }, { date: "Jul 2", value: 3350 }, { date: "Jul 3", value: 3280 },
+        { date: "Jul 4", value: 3510 }, { date: "Jul 5", value: 3620 }, { date: "Jul 6", value: 3700 },
+      ];
+
+  if (overviewSeries.length === 1) {
+    const prevDate = new Date(overviewSeries[0].date);
+    prevDate.setDate(prevDate.getDate() - 1);
+    overviewChartData = [
+      { ...overviewChartData[0], date: prevDate.toLocaleDateString(undefined, { month: "short", day: "numeric" }) },
+      overviewChartData[0],
+    ];
   }
 
-  // Format dataset
-  const chartData = timeSeries.length > 0 ? timeSeries.map(pt => ({
-    ...pt,
-    date: new Date(pt.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })
-  })) : [
-    { date: "Jun 26", value: 120 },
-    { date: "Jun 27", value: 140 },
-    { date: "Jun 28", value: 135 },
-    { date: "Jun 29", value: 160 },
-    { date: "Jun 30", value: 158 },
-    { date: "Jul 01", value: 180 },
-    { date: "Jul 02", value: 195 },
-  ];
-
-  const cards = [
-    {
-      label: "Total Followers",
-      value: stats?.totalFollowers.toLocaleString() ?? "0",
-      icon: <TrendingUpIcon size={16} />,
-      change: `${(stats?.followerGrowth ?? 0).toFixed(1)}%`,
-      up: (stats?.followerGrowth ?? 0) >= 0,
-    },
-    {
-      label: "Avg Engagement",
-      value: `${(stats?.totalEngagement ?? 0).toFixed(1)}%`,
-      icon: <HeartIcon size={16} />,
-      change: `${(stats?.engagementGrowth ?? 0).toFixed(1)}%`,
-      up: (stats?.engagementGrowth ?? 0) >= 0,
-    },
-    {
-      label: "Total Reach",
-      value: stats?.totalReach.toLocaleString() ?? "0",
-      icon: <EyeIcon size={16} />,
-      change: "+0%",
-      up: true,
-    },
-  ];
+  const selectedAccount = accounts.find(a => a.id === selectedId);
+  const meta = selectedAccount ? (platformMeta[selectedAccount.platform] || { icon: <UsersIcon size={20} />, color: "var(--primary-400)", gradient: "var(--primary-400)", bg: "var(--bg-subtle)", name: selectedAccount.platform }) : null;
 
   return (
     <div>
+      {/* Header */}
       <div className="animate-fade-in" style={{ marginBottom: 28 }}>
         <h1 style={{ fontSize: 24, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
           <ChartIcon size={24} /> Analytics
         </h1>
         <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
-          Performance insights across all your connected platforms.
+          Performance insights per social account.
         </p>
       </div>
 
@@ -148,108 +333,156 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {/* Overview Cards */}
-      <div className="animate-fade-in-up stagger-1" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 14, marginBottom: 24 }}>
-        {cards.map((s) => (
-          <div key={s.label} className="stat-card">
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{s.label}</span>
-              <span style={{ opacity: 0.4 }}>{s.icon}</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-              <span className="font-mono-stat" style={{ fontSize: 24, fontWeight: 700 }}>{s.value}</span>
-              <span className={`badge ${s.up ? "badge-success" : "badge-error"}`} style={{ fontSize: 10, display: "inline-flex", alignItems: "center", gap: 2 }}>
-                {s.up ? <ArrowUpIcon size={9} /> : <ArrowDownIcon size={9} />} {s.change}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Engagement Growth Chart */}
-      <div className="card animate-fade-in-up stagger-2" style={{ marginBottom: 16 }}>
-        <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 20 }}>Follower Growth History</h3>
-        <div style={{ height: 260, width: "100%", paddingBottom: 10 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-              <defs>
-                <linearGradient id="analyticsGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--primary-400)" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="var(--primary-400)" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-              <XAxis 
-                dataKey="date" 
-                stroke="var(--text-tertiary)" 
-                fontSize={11}
-                tickLine={false}
-                axisLine={false}
-                dy={10}
-              />
-              <YAxis 
-                stroke="var(--text-tertiary)" 
-                fontSize={11}
-                tickLine={false}
-                axisLine={false}
-                dx={-5}
-              />
-              <Tooltip 
-                contentStyle={{
-                  background: "var(--bg-card)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--radius-md)",
-                  boxShadow: "var(--shadow-lg)",
-                  fontSize: 12,
-                  color: "var(--text-primary)"
-                }}
-              />
-              <Area 
-                type="monotone" 
-                dataKey="value" 
-                stroke="var(--primary-400)" 
-                strokeWidth={2.5}
-                fillOpacity={1} 
-                fill="url(#analyticsGrad)" 
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+      {loading ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 400, color: "var(--text-secondary)", fontSize: 15 }}>
+          Loading analytics…
         </div>
-      </div>
+      ) : (
+        <>
+          {/* Account Tabs */}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 24 }}>
+            {/* Overview tab */}
+            <button
+              onClick={() => setSelectedId("__overview__")}
+              style={{
+                display: "flex", alignItems: "center", gap: 8, padding: "8px 16px",
+                borderRadius: "var(--radius-full)", border: "1px solid",
+                borderColor: selectedId === "__overview__" ? "var(--primary-400)" : "var(--border)",
+                background: selectedId === "__overview__" ? "rgba(var(--primary-rgb),0.1)" : "var(--bg-card)",
+                color: selectedId === "__overview__" ? "var(--primary-400)" : "var(--text-secondary)",
+                fontWeight: selectedId === "__overview__" ? 700 : 500, fontSize: 13,
+                cursor: "pointer", transition: "all 0.18s",
+              }}
+            >
+              <ChartIcon size={14} /> Overview
+            </button>
 
-      {/* Platform Breakdown */}
-      <div className="card animate-fade-in-up stagger-3">
-        <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>Platform Breakdown</h3>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {accounts.length === 0 ? (
-            <div style={{ padding: 24, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
-              No platform accounts connected yet.
-            </div>
-          ) : (
-            accounts.map((p) => {
-              const meta = platformMeta[p.platform] || { icon: null, color: "#000", bg: "rgba(0,0,0,0.06)", name: p.platform };
+            {accounts.map(acc => {
+              const m = platformMeta[acc.platform];
+              const isActive = selectedId === acc.id;
               return (
-                <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 8, background: meta.bg, display: "flex", alignItems: "center", justifyContent: "center", color: meta.color }}>
-                    {meta.icon}
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500 }}>{meta.name}</div>
-                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>@{p.username}</div>
-                  </div>
-                  <div style={{ textAlign: "right", minWidth: 100 }}>
-                    <div className="font-mono-stat" style={{ fontSize: 13, fontWeight: 600 }}>{p.postCount}</div>
-                    <div style={{ fontSize: 10, color: "var(--text-muted)" }}>total posts</div>
-                  </div>
-                  <div style={{ textAlign: "right", minWidth: 100 }}>
-                    <span className="badge badge-success" style={{ fontSize: 10 }}>Connected</span>
-                  </div>
-                </div>
+                <button
+                  key={acc.id}
+                  onClick={() => setSelectedId(acc.id)}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 8, padding: "8px 16px",
+                    borderRadius: "var(--radius-full)", border: "1px solid",
+                    borderColor: isActive ? m?.color || "var(--border)" : "var(--border)",
+                    background: isActive ? `${m?.color || "var(--primary-400)"}16` : "var(--bg-card)",
+                    color: isActive ? m?.color || "var(--text-primary)" : "var(--text-secondary)",
+                    fontWeight: isActive ? 700 : 500, fontSize: 13,
+                    cursor: "pointer", transition: "all 0.18s",
+                  }}
+                >
+                  <span style={{ color: m?.color || "inherit", lineHeight: 0 }}>{m?.icon}</span>
+                  @{acc.username}
+                </button>
               );
-            })
+            })}
+
+            {accounts.length === 0 && (
+              <span style={{ fontSize: 13, color: "var(--text-muted)", alignSelf: "center" }}>No accounts connected.</span>
+            )}
+          </div>
+
+          {/* ── Overview Panel ── */}
+          {selectedId === "__overview__" && (
+            <div>
+              {/* Summary cards */}
+              <div className="animate-fade-in-up stagger-1" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 12, marginBottom: 22 }}>
+                {overviewStats && [
+                  { label: "Total Followers",  value: overviewStats.totalFollowers.toLocaleString(), change: `${Math.abs(overviewStats.followerGrowth).toFixed(1)}%`,   up: overviewStats.followerGrowth >= 0,  icon: <TrendingUpIcon size={15} /> },
+                  { label: "Avg Engagement",   value: `${overviewStats.totalEngagement.toFixed(1)}%`, change: `${Math.abs(overviewStats.engagementGrowth).toFixed(1)}%`, up: overviewStats.engagementGrowth >= 0, icon: <HeartIcon size={15} /> },
+                  { label: "Total Reach",      value: overviewStats.totalReach.toLocaleString(),      change: `${Math.abs(overviewStats.reachGrowth).toFixed(1)}%`, up: overviewStats.reachGrowth >= 0, icon: <EyeIcon size={15} /> },
+                  { label: "Accounts",         value: String(accounts.length), change: "+0%", up: true, icon: <UsersIcon size={15} /> },
+                ].map(k => <StatCard key={k.label} {...k} />)}
+              </div>
+
+              {/* Combined follower chart */}
+              <div className="card animate-fade-in-up stagger-2" style={{ marginBottom: 16 }}>
+                <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 20, color: "var(--text-secondary)" }}>Combined Follower Growth (30d)</h3>
+                <div style={{ height: 240 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={overviewChartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="overviewGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="var(--primary-400)" stopOpacity={0.25} />
+                          <stop offset="95%" stopColor="var(--primary-400)" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="date" stroke="var(--text-tertiary)" fontSize={11} tickLine={false} axisLine={false} dy={10} />
+                      <YAxis stroke="var(--text-tertiary)" fontSize={11} tickLine={false} axisLine={false} dx={-5} />
+                      <Tooltip contentStyle={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", fontSize: 12, color: "var(--text-primary)" }} />
+                      <Area type="monotone" dataKey="value" stroke="var(--primary-400)" strokeWidth={2.5} fillOpacity={1} fill="url(#overviewGrad)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Platform breakdown list */}
+              <div className="card animate-fade-in-up stagger-3">
+                <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 16, color: "var(--text-secondary)" }}>Platform Breakdown</h3>
+                {accounts.length === 0 ? (
+                  <div style={{ padding: 24, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>No accounts connected yet.</div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+                    {accounts.map((acc, idx) => {
+                      const m = platformMeta[acc.platform] || { icon: null, color: "#000", bg: "rgba(0,0,0,0.06)", name: acc.platform };
+                      return (
+                        <div
+                          key={acc.id}
+                          onClick={() => setSelectedId(acc.id)}
+                          style={{
+                            display: "flex", alignItems: "center", gap: 14, padding: "12px 2px",
+                            borderBottom: idx < accounts.length - 1 ? "1px solid var(--border)" : "none",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <div style={{ width: 36, height: 36, borderRadius: 8, background: m.bg, display: "flex", alignItems: "center", justifyContent: "center", color: m.color }}>
+                            {m.icon}
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontSize: 13, fontWeight: 500 }}>{m.name}</div>
+                            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>@{acc.username}</div>
+                          </div>
+                          <div style={{ textAlign: "right" }}>
+                            <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{acc.postCount} posts</div>
+                            <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Click for details →</div>
+                          </div>
+                          <span className="badge badge-success" style={{ fontSize: 9 }}>Connected</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           )}
-        </div>
-      </div>
+
+          {/* ── Per-Account Panel ── */}
+          {selectedId !== "__overview__" && selectedAccount && meta && (
+            <div>
+              {/* Account header */}
+              <div className="glass-card animate-fade-in" style={{ padding: "16px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 14 }}>
+                <div style={{
+                  width: 46, height: 46, borderRadius: 12, display: "flex", alignItems: "center",
+                  justifyContent: "center", color: "#fff", background: meta.gradient, flexShrink: 0,
+                }}>
+                  {meta.icon}
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 16, fontWeight: 700 }}>{meta.name}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>@{selectedAccount.username}</div>
+                </div>
+                <span className="badge badge-success" style={{ fontSize: 10 }}>Connected</span>
+              </div>
+
+              <AccountPanel account={selectedAccount} accentColor={meta.color} gradient={meta.gradient} />
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

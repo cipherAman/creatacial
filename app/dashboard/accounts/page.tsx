@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { UsersIcon, PlusIcon, TwitterIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon } from "@/components/icons";
+import { useState, useEffect, useCallback } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { UsersIcon, PlusIcon, TwitterIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon, CheckIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
 
 interface SocialAccount {
@@ -13,6 +14,7 @@ interface SocialAccount {
   isActive: boolean;
   connectedAt: string;
   postCount: number;
+  followers: number | null;
 }
 
 const ALL_PLATFORMS = [
@@ -27,37 +29,55 @@ export default function AccountsPage() {
   const [accounts, setAccounts] = useState<SocialAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const router = useRouter();
 
-  const fetchAccounts = async () => {
+  const fetchAccounts = useCallback(async (bypassCache = false) => {
     try {
-      const data = await gql<{ socialAccounts: SocialAccount[] }>(`
-        query GetSocialAccounts {
-          socialAccounts {
-            id
-            platform
-            username
-            displayName
-            avatarUrl
-            isActive
-            connectedAt
-            postCount
-          }
-        }
-      `);
+      const data = await gql<{ socialAccounts: SocialAccount[] }>(
+        `query GetSocialAccounts($noCache: Boolean) {
+           socialAccounts(noCache: $noCache) {
+             id platform username displayName avatarUrl isActive connectedAt postCount followers
+           }
+         }`,
+        { noCache: bypassCache }
+      );
       setAccounts(data.socialAccounts);
     } catch (err: any) {
       setError(err.message || "Failed to load accounts");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    setTimeout(() => {
+    const success = searchParams.get("success");
+    const errorParam = searchParams.get("error");
+
+    if (success) {
+      const platformName = success.charAt(0).toUpperCase() + success.slice(1);
+      setToast({ type: "success", message: `${platformName} account connected successfully!` });
+      // Clean URL immediately
+      router.replace("/dashboard/accounts", { scroll: false });
+      // Force fresh fetch bypassing Redis cache
+      fetchAccounts(true);
+    } else if (errorParam) {
+      const msg = decodeURIComponent(errorParam).replace(/_/g, " ");
+      setToast({ type: "error", message: `Connection failed: ${msg}` });
+      router.replace("/dashboard/accounts", { scroll: false });
       fetchAccounts();
-    }, 0);
-  }, []);
+    } else {
+      setTimeout(() => fetchAccounts(), 0);
+    }
+
+    if (toast) {
+      const t = setTimeout(() => setToast(null), 5000);
+      return () => clearTimeout(t);
+    }
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const handleConnect = (slug: string) => {
     // Redirect user to initiation route
@@ -66,7 +86,7 @@ export default function AccountsPage() {
 
   const handleDisconnect = async (accountId: string) => {
     if (!confirm("Are you sure you want to disconnect this account?")) return;
-    setActionLoading(accountId);
+    setActionLoading(accountId + "_disconnect");
     try {
       await gql(`
         mutation DisconnectAccount($accountId: String!) {
@@ -76,6 +96,24 @@ export default function AccountsPage() {
       await fetchAccounts();
     } catch (err: any) {
       alert(err.message || "Failed to disconnect account");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleSync = async (accountId: string) => {
+    setActionLoading(accountId + "_sync");
+    try {
+      await gql(`
+        mutation SyncAnalytics($accountId: String!) {
+          syncAccountAnalytics(accountId: $accountId)
+        }
+      `, { accountId });
+      // Refetch with cache bypass to get fresh follower count
+      await fetchAccounts(true);
+      setToast({ type: "success", message: "Followers synced successfully!" });
+    } catch (err: any) {
+      setToast({ type: "error", message: err.message || "Sync failed" });
     } finally {
       setActionLoading(null);
     }
@@ -112,6 +150,26 @@ export default function AccountsPage() {
         </div>
       )}
 
+      {/* Toast notification */}
+      {toast && (
+        <div
+          className="animate-fade-in"
+          style={{
+            position: "fixed", top: 20, right: 20, zIndex: 9999,
+            display: "flex", alignItems: "center", gap: 10,
+            padding: "12px 18px", borderRadius: "var(--radius-md)",
+            background: toast.type === "success" ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)",
+            border: `1px solid ${toast.type === "success" ? "rgba(34,197,94,0.35)" : "rgba(239,68,68,0.35)"}`,
+            color: toast.type === "success" ? "#22c55e" : "var(--error)",
+            fontSize: 14, fontWeight: 500, boxShadow: "var(--shadow-lg)",
+            backdropFilter: "blur(12px)",
+          }}
+        >
+          {toast.type === "success" ? <CheckIcon size={16} /> : null}
+          {toast.message}
+        </div>
+      )}
+
       {/* Connected */}
       <div className="animate-fade-in-up stagger-1" style={{ marginBottom: 32 }}>
         <h3 style={{ fontSize: 14, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 12, textTransform: "uppercase", letterSpacing: "0.05em" }}>Active Connections</h3>
@@ -132,19 +190,44 @@ export default function AccountsPage() {
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 15, fontWeight: 600 }}>{meta?.platform || acc.platform}</div>
                     <div style={{ fontSize: 12, color: "var(--text-muted)" }}>@{acc.username}</div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                      <span className="font-mono-stat" style={{ fontSize: 12 }}>{acc.postCount} posts</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 7, flexWrap: "wrap" }}>
+                      {acc.followers != null ? (
+                        <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+                          {acc.followers >= 1_000_000
+                            ? `${(acc.followers / 1_000_000).toFixed(1)}M`
+                            : acc.followers >= 1_000
+                            ? `${(acc.followers / 1_000).toFixed(1)}K`
+                            : acc.followers.toLocaleString()}
+                          <span style={{ fontWeight: 400, color: "var(--text-muted)", marginLeft: 3 }}>followers</span>
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>— followers</span>
+                      )}
+                      <span style={{ color: "var(--border)", fontSize: 10 }}>·</span>
+                      <span style={{ fontSize: 12, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{acc.postCount} posts</span>
                       <span className="badge badge-success" style={{ fontSize: 9 }}>Connected</span>
                     </div>
                   </div>
-                  <button 
-                    onClick={() => handleDisconnect(acc.id)}
-                    disabled={actionLoading === acc.id}
-                    className="btn btn-ghost btn-sm" 
-                    style={{ fontSize: 11, color: "var(--error)" }}
-                  >
-                    {actionLoading === acc.id ? "..." : "Disconnect"}
-                  </button>
+                  {/* Action buttons */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
+                    <button
+                      onClick={() => handleSync(acc.id)}
+                      disabled={actionLoading === acc.id + "_sync" || actionLoading === acc.id + "_disconnect"}
+                      className="btn btn-ghost btn-sm"
+                      style={{ fontSize: 11, color: "var(--primary-400)", minWidth: 64 }}
+                      title="Pull latest follower count"
+                    >
+                      {actionLoading === acc.id + "_sync" ? "Syncing…" : "↻ Sync"}
+                    </button>
+                    <button
+                      onClick={() => handleDisconnect(acc.id)}
+                      disabled={actionLoading === acc.id + "_disconnect" || actionLoading === acc.id + "_sync"}
+                      className="btn btn-ghost btn-sm"
+                      style={{ fontSize: 11, color: "var(--error)", minWidth: 64 }}
+                    >
+                      {actionLoading === acc.id + "_disconnect" ? "…" : "Disconnect"}
+                    </button>
+                  </div>
                 </div>
               );
             })}
