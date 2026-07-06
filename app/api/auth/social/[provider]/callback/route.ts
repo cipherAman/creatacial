@@ -104,7 +104,10 @@ export async function GET(
       };
     } else {
       const provider = getProvider(platform);
-      const origin = new URL(request.url).origin;
+      let origin = new URL(request.url).origin;
+      if (slug === "instagram" && origin.startsWith("http://localhost")) {
+        origin = origin.replace("http://", "https://");
+      }
       provider.setRedirectUri(`${origin}/api/auth/social/${slug}/callback`);
       result = await provider.exchangeCode(code);
     }
@@ -144,9 +147,9 @@ export async function GET(
     res.cookies.delete("oauth_platform");
 
     return res;
-  } catch (error) {
+  } catch (error: any) {
     console.error(`[OAuth Callback] Error for ${slug}:`, error);
-    dashboardUrl.searchParams.set("error", "connection_failed");
+    dashboardUrl.searchParams.set("error", error.message || "connection_failed");
     return NextResponse.redirect(dashboardUrl);
   }
 }

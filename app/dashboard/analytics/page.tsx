@@ -43,6 +43,7 @@ interface AccountAnalytics {
   impressionsGrowth: number;
   postCount: number;
   timeSeries: TimeSeriesPoint[];
+  recentPosts: { id: string; content: string; publishedAt: string | null; likes: number; comments: number; shares: number; reach: number; impressions: number; }[];
 }
 
 // ─── Platform Meta ───────────────────────────────────────
@@ -96,6 +97,7 @@ function AccountPanel({ account, accentColor, gradient }: {
             engagement reach impressions clicks shares
             followerGrowth engagementGrowth reachGrowth impressionsGrowth postCount
             timeSeries { date value }
+            recentPosts { id content publishedAt likes comments shares reach impressions }
           }
         }
       `, { accountId: account.id, days });
@@ -251,6 +253,43 @@ function AccountPanel({ account, accentColor, gradient }: {
               </div>
             ))}
           </div>
+
+          {/* Recent Posts Section */}
+          {analytics.recentPosts && analytics.recentPosts.length > 0 && (
+            <div className="card animate-fade-in-up stagger-4" style={{ marginTop: 24 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 16, color: "var(--text-secondary)" }}>Recent Posts Performance</div>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "1px solid var(--border)", color: "var(--text-muted)", fontSize: 11, textTransform: "uppercase" }}>
+                      <th style={{ padding: "12px 8px", fontWeight: 600, width: "40%" }}>Post Content</th>
+                      <th style={{ padding: "12px 8px", fontWeight: 600 }}>Date</th>
+                      <th style={{ padding: "12px 8px", fontWeight: 600, textAlign: "right" }}>Likes</th>
+                      <th style={{ padding: "12px 8px", fontWeight: 600, textAlign: "right" }}>Comments</th>
+                      <th style={{ padding: "12px 8px", fontWeight: 600, textAlign: "right" }}>Reach</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {analytics.recentPosts.map((post) => (
+                      <tr key={post.id} style={{ borderBottom: "1px solid var(--border)", fontSize: 13, color: "var(--text-primary)", transition: "background 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.background = "var(--bg-subtle)"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
+                        <td style={{ padding: "12px 8px" }}>
+                          <div style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.4 }}>
+                            {post.content}
+                          </div>
+                        </td>
+                        <td style={{ padding: "12px 8px", color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
+                          {post.publishedAt ? new Date(post.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Unpublished"}
+                        </td>
+                        <td style={{ padding: "12px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{post.likes.toLocaleString()}</td>
+                        <td style={{ padding: "12px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{post.comments.toLocaleString()}</td>
+                        <td style={{ padding: "12px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{post.reach.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

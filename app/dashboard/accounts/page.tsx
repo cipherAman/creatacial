@@ -155,7 +155,7 @@ export default function AccountsPage() {
         <div
           className="animate-fade-in"
           style={{
-            position: "fixed", top: 20, right: 20, zIndex: 9999,
+            position: "fixed", bottom: 24, right: 24, zIndex: 9999,
             display: "flex", alignItems: "center", gap: 10,
             padding: "12px 18px", borderRadius: "var(--radius-md)",
             background: toast.type === "success" ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)",

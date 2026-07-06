@@ -36,7 +36,10 @@ export class FacebookProvider extends BaseSocialProvider {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new PlatformError("Facebook", `Publish failed: ${res.status}`);
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new PlatformError("Facebook", `Publish failed: ${res.status} - ${errBody}`);
+    }
     const data = await res.json();
     return {
       platformPostId: data.id || data.post_id,
@@ -55,20 +58,26 @@ export class FacebookProvider extends BaseSocialProvider {
     const res = await fetch(
       `${GRAPH_API}/me?fields=id,name,email,picture.type(large)&access_token=${accessToken}`
     );
-    if (!res.ok) throw new PlatformError("Facebook", "Profile fetch failed");
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new PlatformError("Facebook", `Profile fetch failed: ${errorText}`);
+    }
     const data = await res.json();
 
-    // Get page likes / followers if this is a page token
     let followers = 0;
-    try {
-      const pagesRes = await fetch(
-        `${GRAPH_API}/me/accounts?fields=id,name,fan_count&access_token=${accessToken}`
-      );
-      if (pagesRes.ok) {
-        const pages = await pagesRes.json();
-        followers = pages.data?.reduce((sum: number, p: { fan_count?: number }) => sum + (p.fan_count ?? 0), 0) ?? 0;
-      }
-    } catch { /* ignore */ }
+
+    // Get page likes / followers if this is a user token
+    if (followers === 0) {
+      try {
+        const pagesRes = await fetch(
+          `${GRAPH_API}/me/accounts?fields=id,name,fan_count&access_token=${accessToken}`
+        );
+        if (pagesRes.ok) {
+          const pages = await pagesRes.json();
+          followers = pages.data?.reduce((sum: number, p: { fan_count?: number }) => sum + (p.fan_count ?? 0), 0) ?? 0;
+        }
+      } catch { /* ignore */ }
+    }
 
     return {
       platformId: data.id,
@@ -125,7 +134,7 @@ export class FacebookProvider extends BaseSocialProvider {
     const params = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      scope: "public_profile,pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish",
+      scope: "public_profile,pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish",
       response_type: "code",
       state,
     });
@@ -141,10 +150,41 @@ export class FacebookProvider extends BaseSocialProvider {
       throw new PlatformError("Facebook", `Code exchange failed: ${errBody}`);
     }
     const tokens = await res.json();
-    const profile = await this.getProfile(tokens.access_token);
+    const userAccessToken = tokens.access_token;
+    
+    let accessToken = userAccessToken;
+    let profile = await this.getProfile(userAccessToken);
+
+    try {
+      const pagesRes = await fetch(
+        `${GRAPH_API}/me/accounts?fields=id,name,access_token,fan_count,picture.type(large)&access_token=${userAccessToken}`
+      );
+      if (pagesRes.ok) {
+        const pages = await pagesRes.json();
+        if (pages.data && pages.data.length > 0) {
+          const page = pages.data[0];
+          accessToken = page.access_token;
+          profile = {
+            platformId: page.id,
+            username: page.id,
+            displayName: page.name,
+            avatarUrl: page.picture?.data?.url || profile.avatarUrl,
+            followers: page.fan_count || 0,
+            following: 0,
+            totalPosts: 0,
+          };
+        } else {
+          throw new PlatformError("Facebook", "No Facebook Pages found. You must have a Facebook Page to publish via the API.");
+        }
+      }
+    } catch (err: any) {
+      if (err instanceof PlatformError) throw err;
+      /* ignore network errors for now */
+    }
+
     return {
-      accessToken: tokens.access_token,
-      refreshToken: tokens.access_token, // FB uses long-lived tokens
+      accessToken,
+      refreshToken: accessToken, // FB uses long-lived tokens
       expiresAt: new Date(Date.now() + (tokens.expires_in || 5184000) * 1000),
       profile,
     };

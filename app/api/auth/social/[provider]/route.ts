@@ -28,7 +28,11 @@ export async function GET(
 
   try {
     const provider = getProvider(platform);
-    const origin = new URL(request.url).origin;
+    let origin = new URL(request.url).origin;
+    // Meta strictly requires HTTPS for Instagram redirect URIs, even on localhost.
+    if (slug === "instagram" && origin.startsWith("http://localhost")) {
+      origin = origin.replace("http://", "https://");
+    }
     provider.setRedirectUri(`${origin}/api/auth/social/${slug}/callback`);
     const state = randomBytes(32).toString("hex");
 

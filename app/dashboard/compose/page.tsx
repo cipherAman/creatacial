@@ -249,6 +249,15 @@ export default function ComposePage() {
       .filter((a) => selectedAccounts.includes(a.id))
       .some((a) => a.platform === "YOUTUBE");
 
+    if (scheduling && scheduledDate) {
+      const selectedTime = new Date(scheduledDate).getTime();
+      if (selectedTime <= Date.now()) {
+        setError("Scheduled time must be in the future.");
+        setSubmitting(false);
+        return;
+      }
+    }
+
     if (isYouTubeSelected) {
       const hasVideo = mediaUrls.some(url => url.endsWith(".mp4") || url.includes("video/upload") || url.includes("/video"));
       if (!hasVideo) {
@@ -732,7 +741,15 @@ export default function ComposePage() {
                 </span>
                 <button
                   className={`btn btn-sm ${scheduling ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => setScheduling(!scheduling)}
+                  onClick={() => {
+                    if (!scheduling && !scheduledDate) {
+                      const d = new Date(Date.now() + 60000);
+                      const tzoffset = d.getTimezoneOffset() * 60000;
+                      const localISOTime = new Date(d.getTime() - tzoffset).toISOString().slice(0, 16);
+                      setScheduledDate(localISOTime);
+                    }
+                    setScheduling(!scheduling);
+                  }}
                   style={{ display: "flex", alignItems: "center", gap: 6 }}
                 >
                   <CalendarIcon size={14} /> {scheduling ? "Scheduled" : "Schedule"}

@@ -24,6 +24,17 @@ export interface TimeSeriesPoint {
   value: number;
 }
 
+export interface PostAnalytics {
+  id: string;
+  content: string;
+  publishedAt: string | null;
+  likes: number;
+  comments: number;
+  shares: number;
+  reach: number;
+  impressions: number;
+}
+
 export interface AccountStats {
   accountId: string;
   followers: number;
@@ -40,6 +51,7 @@ export interface AccountStats {
   impressionsGrowth: number;
   timeSeries: TimeSeriesPoint[];
   postCount: number;
+  recentPosts: PostAnalytics[];
 }
 
 export class AnalyticsService {
@@ -161,6 +173,27 @@ export class AnalyticsService {
 
     const postCount = account._count.posts;
 
+    const recentPostsRaw = await prisma.postPlatform.findMany({
+      where: { accountId },
+      orderBy: { publishedAt: "desc" },
+      take: 10,
+      include: { post: true }
+    });
+
+    const recentPosts: PostAnalytics[] = recentPostsRaw.map(p => {
+      const metrics = (p.metrics as any) || {};
+      return {
+        id: p.id,
+        content: p.platformContent || p.post.content,
+        publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
+        likes: metrics.likes ?? 0,
+        comments: metrics.comments ?? 0,
+        shares: metrics.shares ?? 0,
+        reach: metrics.reach ?? 0,
+        impressions: metrics.impressions ?? 0,
+      };
+    });
+
     const stats: AccountStats = {
       accountId,
       followers: latest?.followers ?? 0,
@@ -177,6 +210,7 @@ export class AnalyticsService {
       impressionsGrowth: prev && prev.impressions ? (((latest?.impressions ?? 0) - prev.impressions) / prev.impressions) * 100 : ((latest?.impressions ?? 0) > 0 ? 100 : 0),
       timeSeries,
       postCount,
+      recentPosts,
     };
 
     await cacheSet(cacheKey, stats, 300);

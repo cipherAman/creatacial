@@ -125,6 +125,18 @@ export const schema = createSchema<GqlContext>({
       impressionsGrowth: Float!
       postCount: Int!
       timeSeries: [TimeSeriesPoint!]!
+      recentPosts: [PostAnalytics!]!
+    }
+
+    type PostAnalytics {
+      id: String!
+      content: String!
+      publishedAt: String
+      likes: Int!
+      comments: Int!
+      shares: Int!
+      reach: Int!
+      impressions: Int!
     }
 
     type Notification {
