@@ -21,6 +21,59 @@ export class LinkedInProvider extends BaseSocialProvider {
   private clientSecret = process.env.LINKEDIN_CLIENT_SECRET || "";
   private redirectUri = process.env.LINKEDIN_REDIRECT_URI || "";
 
+  private async uploadImage(accessToken: string, authorUrn: string, imageUrl: string): Promise<string> {
+    // 1. Fetch image binary from URL
+    const imageRes = await fetch(imageUrl);
+    if (!imageRes.ok) throw new Error("Failed to download image from URL");
+    const imageBuffer = await imageRes.arrayBuffer();
+
+    // 2. Register Upload
+    const registerBody = {
+      registerUploadRequest: {
+        recipes: ["urn:li:digitalmediaRecipe:feedshare-image"],
+        owner: authorUrn,
+        serviceRelationships: [
+          {
+            relationshipType: "OWNER",
+            identifier: "urn:li:userGeneratedContent",
+          },
+        ],
+      },
+    };
+
+    const registerRes = await fetch(`${API_BASE}/assets?action=registerUpload`, {
+      method: "POST",
+      headers: this._headers(accessToken),
+      body: JSON.stringify(registerBody),
+    });
+
+    if (!registerRes.ok) {
+      const err = await registerRes.text();
+      throw new Error(`Failed to register upload: ${err}`);
+    }
+
+    const registerData = await registerRes.json();
+    const uploadUrl = registerData.value.uploadMechanism["com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest"].uploadUrl;
+    const assetUrn = registerData.value.asset;
+
+    // 3. Upload Binary
+    const uploadRes = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type": "application/octet-stream",
+      },
+      body: imageBuffer,
+    });
+
+    if (!uploadRes.ok) {
+      const err = await uploadRes.text();
+      throw new Error(`Failed to upload image binary: ${err}`);
+    }
+
+    return assetUrn;
+  }
+
   async publish(accessToken: string, post: SocialPost): Promise<PublishResult> {
     // Get user URN first
     const profileRes = await fetch(`${API_BASE}/userinfo`, {
@@ -30,13 +83,35 @@ export class LinkedInProvider extends BaseSocialProvider {
     const profile = await profileRes.json();
     const authorUrn = `urn:li:person:${profile.sub}`;
 
+    let shareMediaCategory = "NONE";
+    const mediaList: any[] = [];
+
+    if (post.mediaUrls && post.mediaUrls.length > 0) {
+      shareMediaCategory = "IMAGE";
+      for (const url of post.mediaUrls) {
+        try {
+          const assetUrn = await this.uploadImage(accessToken, authorUrn, url);
+          mediaList.push({
+            status: "READY",
+            description: { text: "Uploaded media" },
+            media: assetUrn,
+            title: { text: "Media" }
+          });
+        } catch (error: any) {
+          console.error(`[LinkedIn] Image upload error:`, error.message);
+          throw new PlatformError("LinkedIn", `Failed to upload image: ${error.message}`);
+        }
+      }
+    }
+
     const body: Record<string, unknown> = {
       author: authorUrn,
       lifecycleState: "PUBLISHED",
       specificContent: {
         "com.linkedin.ugc.ShareContent": {
           shareCommentary: { text: post.content },
-          shareMediaCategory: post.mediaUrls?.length ? "IMAGE" : "NONE",
+          shareMediaCategory,
+          ...(mediaList.length > 0 ? { media: mediaList } : {}),
         },
       },
       visibility: { "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC" },
@@ -47,7 +122,10 @@ export class LinkedInProvider extends BaseSocialProvider {
       headers: this._headers(accessToken),
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new PlatformError("LinkedIn", `Publish failed: ${res.status}`);
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new PlatformError("LinkedIn", `Publish failed: ${res.status} - ${errorText}`);
+    }
     const data = await res.json();
     const postId = data.id;
 
@@ -135,10 +213,10 @@ export class LinkedInProvider extends BaseSocialProvider {
       response_type: "code",
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      scope: "openid profile email w_member_social",
       state,
     });
-    return `https://www.linkedin.com/oauth/v2/authorization?${params}`;
+    // LinkedIn can be strict about scope encoding (%20 instead of +)
+    return `https://www.linkedin.com/oauth/v2/authorization?${params.toString()}&scope=openid%20profile%20email%20w_member_social`;
   }
 
   async exchangeCode(code: string) {
