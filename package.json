@@ -12,7 +12,8 @@
     "db:generate": "npx prisma generate",
     "db:push": "npx prisma db push",
     "db:studio": "npx prisma studio",
-    "prepare": "husky"
+    "prepare": "husky",
+    "postinstall": "npx prisma generate"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.7",
