@@ -8,7 +8,7 @@ import type { Platform } from "@/generated/prisma/client";
 import { randomBytes } from "crypto";
 
 const SUPPORTED: Record<string, Platform> = {
-  twitter: "TWITTER",
+  threads: "THREADS",
   instagram: "INSTAGRAM",
   youtube: "YOUTUBE",
   linkedin: "LINKEDIN",
@@ -36,7 +36,7 @@ export async function GET(
     provider.setRedirectUri(`${origin}/api/auth/social/${slug}/callback`);
     const state = randomBytes(32).toString("hex");
 
-    const isMock = (platform === "TWITTER" && !process.env.TWITTER_CLIENT_ID) ||
+    const isMock = (platform === "THREADS" && !process.env.THREADS_CLIENT_ID) ||
       (platform === "INSTAGRAM" && !process.env.INSTAGRAM_CLIENT_ID) ||
       (platform === "YOUTUBE" && !process.env.YOUTUBE_CLIENT_ID) ||
       (platform === "LINKEDIN" && !process.env.LINKEDIN_CLIENT_ID) ||

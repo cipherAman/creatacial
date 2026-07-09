@@ -1,4 +1,4 @@
-// ─── Twitter/X Provider ─────────────────────────────────
+// ─── Threads Provider ─────────────────────────────────
 
 import {
   BaseSocialProvider,
@@ -11,51 +11,51 @@ import {
 } from "./base.provider";
 import { PlatformError } from "@/lib/utils/errors";
 
-const API_BASE = "https://api.twitter.com/2";
+const API_BASE = "https://graph.threads.net/v1.0";
 
-export class TwitterProvider extends BaseSocialProvider {
-  readonly platform = "TWITTER";
+export class ThreadsProvider extends BaseSocialProvider {
+  readonly platform = "THREADS";
 
-  private clientId = process.env.TWITTER_CLIENT_ID || "";
-  private clientSecret = process.env.TWITTER_CLIENT_SECRET || "";
-  private redirectUri = process.env.TWITTER_REDIRECT_URI || "";
+  private clientId = process.env.THREADS_CLIENT_ID || "";
+  private clientSecret = process.env.THREADS_CLIENT_SECRET || "";
+  private redirectUri = process.env.THREADS_REDIRECT_URI || "";
 
   async publish(accessToken: string, post: SocialPost): Promise<PublishResult> {
-    const res = await fetch(`${API_BASE}/tweets`, {
+    const res = await fetch(`${API_BASE}/me/threads`, {
       method: "POST",
       headers: this._headers(accessToken),
-      body: JSON.stringify({ text: post.content }),
+      body: JSON.stringify({ text: post.content, media_type: "TEXT" }),
     });
-    if (!res.ok) throw new PlatformError("Twitter", `Publish failed: ${res.status}`);
+    if (!res.ok) throw new PlatformError("Threads", `Publish failed: ${res.status}`);
     const data = await res.json();
     return {
-      platformPostId: data.data.id,
-      url: `https://x.com/i/status/${data.data.id}`,
+      platformPostId: data.id,
+      url: `https://threads.net/t/${data.id}`,
     };
   }
 
   async deletePost(accessToken: string, postId: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/tweets/${postId}`, {
+    const res = await fetch(`${API_BASE}/${postId}`, {
       method: "DELETE",
       headers: this._headers(accessToken),
     });
-    if (!res.ok) throw new PlatformError("Twitter", `Delete failed: ${res.status}`);
+    if (!res.ok) throw new PlatformError("Threads", `Delete failed: ${res.status}`);
   }
 
   async getProfile(accessToken: string): Promise<ProfileData> {
-    const res = await fetch(`${API_BASE}/users/me?user.fields=profile_image_url,public_metrics`, {
+    const res = await fetch(`${API_BASE}/me?fields=id,username,name,threads_profile_picture_url`, {
       headers: this._headers(accessToken),
     });
-    if (!res.ok) throw new PlatformError("Twitter", "Profile fetch failed");
-    const { data } = await res.json();
+    if (!res.ok) throw new PlatformError("Threads", "Profile fetch failed");
+    const data = await res.json();
     return {
       platformId: data.id,
       username: data.username,
       displayName: data.name,
-      avatarUrl: data.profile_image_url,
-      followers: data.public_metrics?.followers_count ?? 0,
-      following: data.public_metrics?.following_count ?? 0,
-      totalPosts: data.public_metrics?.tweet_count ?? 0,
+      avatarUrl: data.threads_profile_picture_url,
+      followers: 0,
+      following: 0,
+      totalPosts: 0,
     };
   }
 
@@ -72,23 +72,22 @@ export class TwitterProvider extends BaseSocialProvider {
   }
 
   async getPostMetrics(accessToken: string, postId: string): Promise<PostMetrics> {
-    const res = await fetch(`${API_BASE}/tweets/${postId}?tweet.fields=public_metrics`, {
+    const res = await fetch(`${API_BASE}/${postId}?fields=likes,replies,shares`, {
       headers: this._headers(accessToken),
     });
-    if (!res.ok) throw new PlatformError("Twitter", "Metrics fetch failed");
-    const { data } = await res.json();
-    const m = data.public_metrics ?? {};
+    if (!res.ok) throw new PlatformError("Threads", "Metrics fetch failed");
+    const data = await res.json();
     return {
-      likes: m.like_count ?? 0,
-      comments: m.reply_count ?? 0,
-      shares: m.retweet_count ?? 0,
+      likes: data.likes ?? 0,
+      comments: data.replies ?? 0,
+      shares: data.shares ?? 0,
       reach: 0,
-      impressions: m.impression_count ?? 0,
+      impressions: 0,
     };
   }
 
   async refreshToken(refreshToken: string): Promise<TokenRefreshResult> {
-    const res = await fetch("https://api.twitter.com/2/oauth2/token", {
+    const res = await fetch("https://graph.threads.net/oauth/access_token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -97,7 +96,7 @@ export class TwitterProvider extends BaseSocialProvider {
         client_id: this.clientId,
       }),
     });
-    if (!res.ok) throw new PlatformError("Twitter", "Token refresh failed");
+    if (!res.ok) throw new PlatformError("Threads", "Token refresh failed");
     const data = await res.json();
     return {
       accessToken: data.access_token,
@@ -111,27 +110,25 @@ export class TwitterProvider extends BaseSocialProvider {
       response_type: "code",
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      scope: "tweet.read tweet.write users.read offline.access",
+      scope: "threads_basic,threads_content_publish",
       state,
-      code_challenge: "challenge",
-      code_challenge_method: "plain",
     });
-    return `https://twitter.com/i/oauth2/authorize?${params}`;
+    return `https://threads.net/oauth/authorize?${params}`;
   }
 
   async exchangeCode(code: string) {
-    const res = await fetch("https://api.twitter.com/2/oauth2/token", {
+    const res = await fetch("https://graph.threads.net/oauth/access_token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "authorization_code",
         code,
         client_id: this.clientId,
+        client_secret: this.clientSecret,
         redirect_uri: this.redirectUri,
-        code_verifier: "challenge",
       }),
     });
-    if (!res.ok) throw new PlatformError("Twitter", "Code exchange failed");
+    if (!res.ok) throw new PlatformError("Threads", "Code exchange failed");
     const tokens = await res.json();
     const profile = await this.getProfile(tokens.access_token);
     return {

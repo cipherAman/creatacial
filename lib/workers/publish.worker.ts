@@ -95,8 +95,8 @@ export const publishWorker = new Worker<PublishJobData>(
       if (accessToken === "mock_access_token") {
         result = {
           platformPostId: `mock_${account.platform.toLowerCase()}_${Date.now()}`,
-          url: account.platform === "TWITTER"
-            ? "https://x.com/demo_creator/status/mock"
+          url: account.platform === "THREADS"
+            ? "https://threads.net/demo_creator/post/mock"
             : account.platform === "YOUTUBE"
             ? "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
             : `https://${account.platform.toLowerCase()}.com/demo_creator`,

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { UsersIcon, PlusIcon, TwitterIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon, CheckIcon } from "@/components/icons";
+import { UsersIcon, PlusIcon, ThreadsIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon, CheckIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
 
 interface SocialAccount {
@@ -18,7 +18,7 @@ interface SocialAccount {
 }
 
 const ALL_PLATFORMS = [
-  { key: "TWITTER", platform: "X (Twitter)", slug: "twitter", icon: <TwitterIcon size={22} />, color: "#000", bg: "rgba(0,0,0,0.06)" },
+  { key: "THREADS", platform: "Threads", slug: "threads", icon: <ThreadsIcon size={22} />, color: "#000", bg: "rgba(0,0,0,0.06)" },
   { key: "INSTAGRAM", platform: "Instagram", slug: "instagram", icon: <InstagramIcon size={22} />, color: "#E4405F", bg: "rgba(228,64,95,0.08)" },
   { key: "YOUTUBE", platform: "YouTube", slug: "youtube", icon: <YoutubeIcon size={22} />, color: "#FF0000", bg: "rgba(255,0,0,0.08)" },
   { key: "LINKEDIN", platform: "LinkedIn", slug: "linkedin", icon: <LinkedInIcon size={22} />, color: "#0A66C2", bg: "rgba(10,102,194,0.08)" },

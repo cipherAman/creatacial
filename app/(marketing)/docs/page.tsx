@@ -271,7 +271,7 @@ export default function DocsPage() {
           <div id="connecting-accounts" style={{ marginBottom: 80 }}>
             <h2 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-0.01em", marginBottom: 20 }}>Connecting Platforms</h2>
             <p style={{ fontSize: 16, color: "var(--text-secondary)", lineHeight: 1.8, marginBottom: 24 }}>
-              Creatacial integrates directly with the official APIs of major social networks. Due to strict API guidelines enforced by Meta, X (Twitter), and LinkedIn, there are specific prerequisites for connecting accounts.
+              Creatacial integrates directly with the official APIs of major social networks. Due to strict API guidelines enforced by Meta, Threads, and LinkedIn, there are specific prerequisites for connecting accounts.
             </p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
@@ -282,9 +282,9 @@ export default function DocsPage() {
                 </p>
               </div>
               <div style={{ background: "rgba(255,255,255,0.02)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--sidebar-border)" }}>
-                <h4 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>X (Twitter) Rate Limits</h4>
+                <h4 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>Threads Rate Limits</h4>
                 <p style={{ fontSize: 15, color: "var(--text-secondary)", lineHeight: 1.7, margin: 0 }}>
-                  Creatacial utilizes the Twitter API v2. Free Twitter accounts are limited to 50 posts per 24-hour period. If you schedule more than 50 posts across a single day, the 51st post will fail with a `429 Too Many Requests` error. To bypass this, you must upgrade your X Developer Tier independently.
+                  Creatacial utilizes the Threads API. Threads accounts are limited to 250 posts per 24-hour period. If you schedule more than 250 posts across a single day, the 251st post will fail with a `429 Too Many Requests` error.
                 </p>
               </div>
             </div>
@@ -315,7 +315,7 @@ export default function DocsPage() {
             
             <h3 style={{ fontSize: 18, fontWeight: 600, marginTop: 32, marginBottom: 12 }}>Thread Support</h3>
             <p style={{ fontSize: 16, color: "var(--text-secondary)", lineHeight: 1.8, marginBottom: 16 }}>
-              For platforms like Twitter and LinkedIn, long-form content is highly effective. If your text exceeds the platform's character limit, Creatacial will automatically prompt you to split the post into a Thread (Twitter) or a Carousel (LinkedIn). Clicking the "+" icon at the bottom of the composer allows you to manually add threaded segments.
+              For platforms like Threads and LinkedIn, long-form content is highly effective. If your text exceeds the platform's character limit, Creatacial will automatically prompt you to split the post into a Thread or a Carousel (LinkedIn). Clicking the "+" icon at the bottom of the composer allows you to manually add threaded segments.
             </p>
 
             <h3 style={{ fontSize: 18, fontWeight: 600, marginTop: 32, marginBottom: 12 }}>First Comment & Tags</h3>
@@ -380,7 +380,7 @@ export default function DocsPage() {
               <pre style={{ margin: 0, padding: 20, fontSize: 13, color: "#e5e5e5", overflowX: "auto" }}>
 <code>{`{
   "content": "Excited to announce our new API integration! 🚀",
-  "platforms": ["TWITTER", "LINKEDIN"],
+  "platforms": ["THREADS", "LINKEDIN"],
   "scheduled_at": "2026-08-15T14:30:00Z",
   "media_urls": [
     "https://example.com/images/launch.png"
@@ -421,9 +421,9 @@ export default function DocsPage() {
               </thead>
               <tbody>
                 <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
-                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>Twitter</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Up to 4 images per post. JPG/PNG. Max 5MB each.</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>1 video per post. MP4/MOV. Max 512MB. Max 140 seconds.</td>
+                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>Threads</td>
+                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Up to 10 images per post. JPG/PNG. Max 8MB each.</td>
+                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>1 video per post. MP4/MOV. Max 5 minutes.</td>
                 </tr>
                 <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
                   <td style={{ padding: "12px 8px", fontWeight: 600 }}>LinkedIn</td>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { ComposeIcon, TwitterIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon, SparklesIcon, CalendarIcon, ImageIcon } from "@/components/icons";
+import { ComposeIcon, ThreadsIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon, SparklesIcon, CalendarIcon, ImageIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
 import ReactMarkdown from "react-markdown";
 
@@ -15,7 +15,7 @@ interface SocialAccount {
 }
 
 const platformMeta: Record<string, { icon: any; maxLen: number; name: string; color: string }> = {
-  TWITTER: { name: "X", icon: <TwitterIcon size={16} />, maxLen: 280, color: "#000" },
+  THREADS: { name: "Threads", icon: <ThreadsIcon size={16} />, maxLen: 500, color: "#000" },
   INSTAGRAM: { name: "Instagram", icon: <InstagramIcon size={16} />, maxLen: 2200, color: "#E4405F" },
   LINKEDIN: { name: "LinkedIn", icon: <LinkedInIcon size={16} />, maxLen: 3000, color: "#0A66C2" },
   FACEBOOK: { name: "Facebook", icon: <FacebookIcon size={16} />, maxLen: 63206, color: "#1877F2" },
@@ -23,7 +23,7 @@ const platformMeta: Record<string, { icon: any; maxLen: number; name: string; co
 };
 
 const MOCK_DEMO_ACCOUNTS: SocialAccount[] = [
-  { id: "demo-twitter", platform: "TWITTER", username: "demo_creator", displayName: "Demo X/Twitter", avatarUrl: "", isActive: true },
+  { id: "demo-threads", platform: "THREADS", username: "demo_creator", displayName: "Demo Threads", avatarUrl: "", isActive: true },
   { id: "demo-instagram", platform: "INSTAGRAM", username: "demo_creator", displayName: "Demo Instagram", avatarUrl: "", isActive: true },
   { id: "demo-youtube", platform: "YOUTUBE", username: "demo_creator", displayName: "Demo YouTube", avatarUrl: "", isActive: true },
 ];
@@ -101,7 +101,7 @@ export default function ComposePage() {
     setAiLoading(true);
     setAiError("");
     try {
-      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "TWITTER";
+      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "THREADS";
       const data = await gql<{ aiGenerateContent: string }>(`
         mutation GenerateContent($prompt: String!, $platform: String, $tone: String) {
           aiGenerateContent(prompt: $prompt, platform: $platform, tone: $tone)
@@ -124,7 +124,7 @@ export default function ComposePage() {
     setAiLoading(true);
     setAiError("");
     try {
-      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "TWITTER";
+      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "THREADS";
       const data = await gql<{ aiSuggestHashtags: string[] }>(`
         mutation SuggestHashtags($content: String!, $platform: String) {
           aiSuggestHashtags(content: $content, platform: $platform)
@@ -150,7 +150,7 @@ export default function ComposePage() {
     setAiLoading(true);
     setAiError("");
     try {
-      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "TWITTER";
+      const selectedPlatform = accounts.find(a => selectedAccounts.includes(a.id))?.platform || "THREADS";
       const promptText = `Rewrite the following post to make it sound ${aiTone.toLowerCase()}.${aiPrompt ? ` Additional request: ${aiPrompt}` : ""}\n\nOriginal content: ${content}`;
       const data = await gql<{ aiGenerateContent: string }>(`
         mutation GenerateContent($prompt: String!, $platform: String, $tone: String) {
@@ -357,7 +357,7 @@ export default function ComposePage() {
                 // Enter sandbox: use mock demo accounts
                 setIsSandbox(true);
                 setAccounts(MOCK_DEMO_ACCOUNTS);
-                setSelectedAccounts(["demo-twitter"]);
+                setSelectedAccounts(["demo-threads"]);
               }
             }}
             className={`btn ${isSandbox ? "btn-primary" : "btn-secondary"}`}
@@ -401,7 +401,7 @@ export default function ComposePage() {
               onClick={() => {
                 setIsSandbox(true);
                 setAccounts(MOCK_DEMO_ACCOUNTS);
-                setSelectedAccounts(["demo-twitter"]);
+                setSelectedAccounts(["demo-threads"]);
               }}
               className="btn btn-secondary"
               style={{ display: "inline-flex" }}

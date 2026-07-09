@@ -11,7 +11,7 @@ import { authenticateRequest, extractToken } from "@/lib/middleware/auth-guard";
 import type { Platform } from "@/generated/prisma/client";
 
 const SUPPORTED: Record<string, Platform> = {
-  twitter: "TWITTER",
+  threads: "THREADS",
   instagram: "INSTAGRAM",
   youtube: "YOUTUBE",
   linkedin: "LINKEDIN",
@@ -69,7 +69,7 @@ export async function GET(
 
   try {
     const isMock = code === "mock_code" ||
-      (platform === "TWITTER" && !process.env.TWITTER_CLIENT_ID) ||
+      (platform === "THREADS" && !process.env.THREADS_CLIENT_ID) ||
       (platform === "INSTAGRAM" && !process.env.INSTAGRAM_CLIENT_ID) ||
       (platform === "YOUTUBE" && !process.env.YOUTUBE_CLIENT_ID) ||
       (platform === "LINKEDIN" && !process.env.LINKEDIN_CLIENT_ID) ||
@@ -78,14 +78,14 @@ export async function GET(
     let result;
     if (isMock) {
       const mockUsernames: Record<string, string> = {
-        TWITTER: "demo_twitter",
+        THREADS: "demo_threads",
         INSTAGRAM: "demo_instagram",
         YOUTUBE: "demo_youtube",
         LINKEDIN: "demo_linkedin",
         FACEBOOK: "demo_facebook",
       };
       const mockDisplayNames: Record<string, string> = {
-        TWITTER: "Demo X/Twitter Account",
+        THREADS: "Demo Threads Account",
         INSTAGRAM: "Demo Instagram Profile",
         YOUTUBE: "Demo YouTube Channel",
         LINKEDIN: "Demo LinkedIn Page",

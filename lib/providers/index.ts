@@ -3,7 +3,7 @@
 
 import type { Platform } from "@/generated/prisma/client";
 import { BaseSocialProvider } from "./base.provider";
-import { TwitterProvider } from "./twitter.provider";
+import { ThreadsProvider } from "./threads.provider";
 import { InstagramProvider } from "./instagram.provider";
 import { YouTubeProvider } from "./youtube.provider";
 import { LinkedInProvider } from "./linkedin.provider";
@@ -12,7 +12,7 @@ import { AppError } from "@/lib/utils/errors";
 
 // Registry of all providers
 const providers: Partial<Record<Platform, BaseSocialProvider>> = {
-  TWITTER: new TwitterProvider(),
+  THREADS: new ThreadsProvider(),
   INSTAGRAM: new InstagramProvider(),
   YOUTUBE: new YouTubeProvider(),
   LINKEDIN: new LinkedInProvider(),

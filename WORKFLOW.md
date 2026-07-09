@@ -4,7 +4,7 @@ This document provides a highly detailed, technical overview of the Creatacial S
 
 ## 1. Project Context & Technology Stack
 
-Creatacial is an advanced, AI-powered social media management SaaS. The goal is to provide a unified dashboard for scheduling, analytics, AI content generation, and team collaboration across platforms like Twitter, Instagram, LinkedIn, and YouTube.
+Creatacial is an advanced, AI-powered social media management SaaS. The goal is to provide a unified dashboard for scheduling, analytics, AI content generation, and team collaboration across platforms like Threads, Instagram, LinkedIn, and YouTube.
 
 **Core Tech Stack:**
 - **Framework**: Next.js 16 (App Router)
@@ -27,9 +27,9 @@ To maintain consistency, any further development MUST adhere to the following es
 - **Example**: `AuthService.login()`, `SocialService.connectAccount()`.
 
 ### 2.2. Provider Abstraction (Social Media Integrations)
-- **Rule**: Do not hardcode API calls for Twitter, Instagram, etc., inside the services.
+- **Rule**: Do not hardcode API calls for Threads, Instagram, etc., inside the services.
 - **Implementation**: We use a Factory Pattern. `lib/providers/base.provider.ts` defines the `BaseSocialProvider` interface. 
-- **Usage**: `lib/providers/index.ts` exports a factory function to get the correct provider based on the platform string. Each platform has its own class (e.g., `TwitterProvider` in `twitter.provider.ts`).
+- **Usage**: `lib/providers/index.ts` exports a factory function to get the correct provider based on the platform string. Each platform has its own class (e.g., `ThreadsProvider` in `threads.provider.ts`).
 
 ### 2.3. Security & Encryption
 - **Passwords**: Hashed using `scrypt` (implemented in `lib/utils/crypto.ts`). Do NOT use bcrypt.
@@ -116,7 +116,7 @@ If you are an AI agent picking up this project, prioritize the following tasks i
 ### Phase 2: Complete the OAuth Flow
 - [x] **API Routes**: Created REST endpoints at `app/api/auth/social/[provider]/route.ts` and `/callback/route.ts` to handle OAuth redirection and token exchange.
 - [x] **Logic**: Handled code exchange, `scrypt` token encryption, and `SocialAccount` DB insertion.
-- [x] **Providers**: Fully implemented Instagram, LinkedIn, Facebook, YouTube, and Twitter in `lib/providers/`.
+- [x] **Providers**: Fully implemented Instagram, LinkedIn, Facebook, YouTube, and Threads in `lib/providers/`.
 
 ### Phase 3: External API Integrations
 - [x] **AI Integration**: Fully wired `AiService` to OpenAI completions endpoint using `fetch`.

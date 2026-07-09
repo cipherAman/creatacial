@@ -617,7 +617,7 @@ select option {
 
 /* ─── Platform Colors ──────────────────────────────────── */
 
-.platform-twitter { --platform-color: #000000; }
+.platform-threads { --platform-color: #000000; }
 .platform-instagram { --platform-color: #E4405F; }
 .platform-youtube { --platform-color: #FF0000; }
 .platform-linkedin { --platform-color: #0A66C2; }

@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import {
   TrendingUpIcon, EyeIcon, HeartIcon, ShareIcon,
-  ArrowUpIcon, ArrowDownIcon, TwitterIcon, InstagramIcon,
+  ArrowUpIcon, ArrowDownIcon, ThreadsIcon, InstagramIcon,
   YoutubeIcon, LinkedInIcon, FacebookIcon, PlusIcon,
   CalendarIcon, SparklesIcon, ChartIcon,
 } from "@/components/icons";
@@ -12,7 +12,7 @@ import { gql } from "@/lib/graphql-client";
 // ─── Platform Metadata Mapping ──────────────────────────
 
 const platformMetadata: Record<string, { icon: any; color: string; bg: string; name: string }> = {
-  TWITTER: { icon: <TwitterIcon size={20} />, color: "#000", bg: "rgba(0,0,0,0.06)", name: "X (Twitter)" },
+  THREADS: { icon: <ThreadsIcon size={20} />, color: "#000", bg: "rgba(0,0,0,0.06)", name: "Threads" },
   INSTAGRAM: { icon: <InstagramIcon size={20} />, color: "#E4405F", bg: "rgba(228,64,95,0.08)", name: "Instagram" },
   YOUTUBE: { icon: <YoutubeIcon size={20} />, color: "#FF0000", bg: "rgba(255,0,0,0.08)", name: "YouTube" },
   LINKEDIN: { icon: <LinkedInIcon size={20} />, color: "#0A66C2", bg: "rgba(10,102,194,0.08)", name: "LinkedIn" },

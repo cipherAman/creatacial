@@ -38,11 +38,11 @@ export const QUEUES = {
 // ─── Social Platform Config ─────────────────────────────
 
 export const PLATFORMS = {
-  TWITTER: {
-    name: "X (Twitter)",
-    icon: "twitter",
+  THREADS: {
+    name: "Threads",
+    icon: "threads",
     color: "#000000",
-    maxLength: 280,
+    maxLength: 500,
     supportsMedia: true,
     supportsVideo: true,
     supportsScheduling: true,

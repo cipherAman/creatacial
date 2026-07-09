@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   ChartIcon, TrendingUpIcon, EyeIcon, HeartIcon,
-  ArrowUpIcon, ArrowDownIcon, TwitterIcon, InstagramIcon,
+  ArrowUpIcon, ArrowDownIcon, ThreadsIcon, InstagramIcon,
   YoutubeIcon, LinkedInIcon, FacebookIcon, UsersIcon,
 } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
@@ -49,7 +49,7 @@ interface AccountAnalytics {
 // ─── Platform Meta ───────────────────────────────────────
 
 const platformMeta: Record<string, { icon: React.ReactNode; color: string; gradient: string; bg: string; name: string }> = {
-  TWITTER:   { icon: <TwitterIcon size={20} />,   color: "#000",     gradient: "linear-gradient(135deg,#000,#444)",       bg: "rgba(0,0,0,0.07)",        name: "X (Twitter)" },
+  THREADS:   { icon: <ThreadsIcon size={20} />,   color: "#000",     gradient: "linear-gradient(135deg,#000,#444)",       bg: "rgba(0,0,0,0.07)",        name: "Threads" },
   INSTAGRAM: { icon: <InstagramIcon size={20} />, color: "#E4405F",  gradient: "linear-gradient(135deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)", bg: "rgba(228,64,95,0.08)",  name: "Instagram" },
   YOUTUBE:   { icon: <YoutubeIcon size={20} />,   color: "#FF0000",  gradient: "linear-gradient(135deg,#FF0000,#c00)",     bg: "rgba(255,0,0,0.08)",      name: "YouTube" },
   LINKEDIN:  { icon: <LinkedInIcon size={20} />,  color: "#0A66C2",  gradient: "linear-gradient(135deg,#0A66C2,#0047a0)", bg: "rgba(10,102,194,0.08)",   name: "LinkedIn" },

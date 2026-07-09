@@ -19,7 +19,7 @@ interface ScheduledPost {
 }
 
 const platformColors: Record<string, string> = {
-  TWITTER: "var(--primary-500)",
+  THREADS: "var(--primary-500)",
   INSTAGRAM: "#E4405F",
   LINKEDIN: "#0A66C2",
   YOUTUBE: "#FF0000",
@@ -140,7 +140,7 @@ export default function CalendarPage() {
                     minHeight: 80,
                   }}>
                     {dayPosts.map((post) => {
-                      const platform = post.platforms[0]?.platform || "TWITTER";
+                      const platform = post.platforms[0]?.platform || "THREADS";
                       const color = platformColors[platform] || "var(--primary-500)";
                       const formattedTime = new Date(post.scheduledAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
                       return (

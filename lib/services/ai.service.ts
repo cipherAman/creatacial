@@ -182,7 +182,7 @@ Respond ONLY with a JSON array of 4 strings. No markdown formatting, no code blo
     }
 
     return [
-      "Write a viral Twitter thread about AI trends",
+      "Write a viral Threads post about AI trends",
       "Create an Instagram caption for a product launch",
       "Generate YouTube video title ideas for tech content",
       "Draft a LinkedIn post about industry insights",
@@ -256,10 +256,10 @@ You're seeing great growth! Let me know if you want me to write a post to celebr
   if (hingesKeywords.some(kw => p.includes(kw))) {
     return `Arre bhai! Bilkul, main aapke liye ekdam mast social media post likh deta hoon. 
 
-Aap mujhe topic batao (jaise tech trends, growth hacking, ya general update), aur kis platform ke liye likhna hai (Twitter, LinkedIn, ya Instagram). Fir hum solid copy ready kar denge! 😎`;
+Aap mujhe topic batao (jaise tech trends, growth hacking, ya general update), aur kis platform ke liye likhna hai (Threads, LinkedIn, ya Instagram). Fir hum solid copy ready kar denge! 😎`;
   }
 
-  if (p.includes("thread") || p.includes("twitter") || p.includes("x post")) {
+  if (p.includes("thread") || p.includes("threads") || p.includes("threads post")) {
     return `1/5 AI is moving faster than ever. If you're not integrating it into your daily social media workflow, you're falling behind. Here's a breakdown of how to supercharge your reach using Creatacial. 👇
 
 2/5 Consistency is key, but quality wins. Use our AI Generator to draft multiple versions of your posts, analyze which tone performs best for your audience, and schedule them ahead.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { InboxIcon, TwitterIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon } from "@/components/icons";
+import { InboxIcon, ThreadsIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
 
 interface Notification {
@@ -36,12 +36,12 @@ interface Comment {
 const MOCK_COMMENTS: Comment[] = [
   {
     id: "c-1",
-    platform: "TWITTER",
+    platform: "THREADS",
     authorName: "Sarah Jenkins",
     authorUsername: "sarah_codes",
     authorAvatar: "",
     postTitle: "AI is moving faster than ever. If you're not...",
-    text: "This is a great thread, very informative! Do you guys support scheduling video uploads to Twitter too?",
+    text: "This is a great thread, very informative! Do you guys support scheduling video uploads to Threads too?",
     createdAt: "2026-07-03T18:45:00Z",
     replies: [
       {
@@ -214,7 +214,7 @@ export default function InboxPage() {
 
   const getPlatformIcon = (platform: string) => {
     switch (platform) {
-      case "TWITTER": return <TwitterIcon size={14} />;
+      case "THREADS": return <ThreadsIcon size={14} />;
       case "LINKEDIN": return <LinkedInIcon size={14} />;
       case "YOUTUBE": return <YoutubeIcon size={14} />;
       case "INSTAGRAM": return <InstagramIcon size={14} />;

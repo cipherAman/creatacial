@@ -175,7 +175,7 @@ export default function LandingPage() {
 
               {previewTab === "Accounts" && (
                 <div className="lp-pm-accounts">
-                  {["Instagram", "X (Twitter)", "LinkedIn"].map((acc) => (
+                  {["Instagram", "Threads", "LinkedIn"].map((acc) => (
                     <div key={acc} className="lp-pm-account">
                       <div className="lp-pm-acc-info">
                         <div className="lp-pm-acc-avatar" />
@@ -198,7 +198,7 @@ export default function LandingPage() {
       <section className="lp-channels">
         <p>Works with the platforms you already use</p>
         <div className="lp-channel-list">
-          {["Instagram", "X", "YouTube", "LinkedIn", "Facebook"].map((name) => (
+          {["Instagram", "Threads", "YouTube", "LinkedIn", "Facebook"].map((name) => (
             <span key={name}>{name}</span>
           ))}
         </div>
@@ -213,7 +213,7 @@ export default function LandingPage() {
           </p>
           <p className="lp-feature-body">
             Compose a single post and tailor it for each platform automatically.
-            Preview exactly how it&apos;ll look on Instagram, X, LinkedIn, and more
+            Preview exactly how it&apos;ll look on Instagram, Threads, LinkedIn, and more
             before it goes live.
           </p>
           <Link href="/register" className="lp-feature-link">
