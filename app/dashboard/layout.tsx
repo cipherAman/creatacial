@@ -6,8 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   HomeIcon, ChartIcon, ComposeIcon, CalendarIcon, SparklesIcon,
   InboxIcon, ImageIcon, SettingsIcon, BellIcon, SearchIcon,
-  ZapIcon, UsersIcon, LogoutIcon, PlusIcon,
+  UsersIcon, LogoutIcon, PlusIcon,
 } from "@/components/icons";
+import { Logo } from "@/components/logo";
 import { gql } from "@/lib/graphql-client";
 import { authClient } from "@/lib/auth-client";
 
@@ -139,15 +140,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       )}
 
       <aside className={`sidebar ${isSidebarOpen ? "sidebar-open" : ""}`}>
-        <div style={{ padding: "20px 20px 16px", display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{
-            width: 32, height: 32, borderRadius: 8,
-            background: "var(--gradient-primary)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-          }}>
-            <ZapIcon size={16} />
-          </div>
-          <span style={{ fontSize: 18, fontWeight: 700, color: "var(--text-primary)" }}>Creatacial</span>
+        <div style={{ padding: "20px 20px 16px", display: "flex", alignItems: "center", gap: 4 }}>
+          <Logo size={42} />
+          <span style={{ fontSize: 24, fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.02em" }}>Creatacial</span>
         </div>
 
         <div style={{ padding: "0 12px 12px" }}>

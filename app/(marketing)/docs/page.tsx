@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { ZapIcon, SearchIcon } from "@/components/icons";
+import { SearchIcon } from "@/components/icons";
+import { Logo } from "@/components/logo";
 
 export default function DocsPage() {
   const [activeSection, setActiveSection] = useState("getting-started");
@@ -85,8 +86,8 @@ export default function DocsPage() {
       <header style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(5,5,7,0.9)", backdropFilter: "blur(16px)", borderBottom: "1px solid var(--sidebar-border)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 60, padding: "0 24px", maxWidth: 1440, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
-            <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 15, color: "var(--text-primary)", textDecoration: "none" }}>
-              <span style={{ color: "var(--primary-400)" }}><ZapIcon size={16} /></span>
+            <Link href="/" style={{ display: "flex", alignItems: "center", gap: 4, fontWeight: 700, fontSize: 22, color: "var(--text-primary)", textDecoration: "none", letterSpacing: "-0.02em" }}>
+              <Logo size={32} />
               Creatacial Docs
             </Link>
           </div>

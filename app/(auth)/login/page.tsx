@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { ZapIcon, EyeIcon, EyeOffIcon } from "@/components/icons";
+import { EyeIcon, EyeOffIcon } from "@/components/icons";
+import { Logo } from "@/components/logo";
 import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
@@ -131,15 +132,9 @@ export default function LoginPage() {
     <div>
       {/* Logo */}
       <div style={{ textAlign: "center", marginBottom: 28 }}>
-        <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none", color: "#1a1a1a" }}>
-          <span style={{
-            width: 28, height: 28, borderRadius: 7,
-            background: "#1a1a1a", color: "#fff",
-            display: "inline-flex", alignItems: "center", justifyContent: "center",
-          }}>
-            <ZapIcon size={14} />
-          </span>
-          <span style={{ fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em" }}>
+        <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 4, textDecoration: "none", color: "#1a1a1a" }}>
+          <Logo size={42} />
+          <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>
             Creatacial
           </span>
         </Link>

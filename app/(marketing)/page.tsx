@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { ZapIcon } from "@/components/icons";
+import { Logo } from "@/components/logo";
 
 export default function LandingPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -21,7 +21,7 @@ export default function LandingPage() {
       <header className="lp-nav">
         <div className="lp-nav-inner">
           <Link href="/" className="lp-wordmark">
-            <span className="lp-wordmark-icon"><ZapIcon size={14} /></span>
+            <Logo size={36} />
             Creatacial
           </Link>
 
@@ -291,7 +291,7 @@ export default function LandingPage() {
         <div className="lp-footer-inner">
           <div className="lp-footer-left">
             <Link href="/" className="lp-wordmark">
-              <span className="lp-wordmark-icon"><ZapIcon size={12} /></span>
+              <Logo size={32} />
               Creatacial
             </Link>
             <p>© {new Date().getFullYear()} Creatacial</p>
