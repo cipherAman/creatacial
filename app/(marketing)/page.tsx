@@ -22,7 +22,7 @@ export default function LandingPage() {
       <header className="lp-nav">
         <div className="lp-nav-inner">
           <Link href="/" className="lp-wordmark">
-            <Logo size={36} />
+            <Logo size={48} />
             Creatacial
           </Link>
 
@@ -321,7 +321,7 @@ export default function LandingPage() {
         <div className="lp-footer-inner">
           <div className="lp-footer-left">
             <Link href="/" className="lp-wordmark">
-              <Logo size={32} />
+              <Logo size={44} />
               Creatacial
             </Link>
             <p>© {new Date().getFullYear()} Creatacial</p>

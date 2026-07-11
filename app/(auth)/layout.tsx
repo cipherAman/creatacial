@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Logo } from "@/components/logo";
 
 export const metadata: Metadata = {
   title: "Sign In",
@@ -14,12 +15,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="auth-brand">
         <div className="auth-brand-inner">
           <div className="auth-brand-logo">
-            <svg width="48" height="48" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="100" height="100" rx="22" fill="white" fillOpacity="0.15" />
-              <path d="M30 65V35L50 25L70 35V65L50 75L30 65Z" stroke="white" strokeWidth="3" fill="none" />
-              <path d="M50 25V75" stroke="white" strokeWidth="2" strokeDasharray="4 3" />
-              <circle cx="50" cy="50" r="8" fill="white" fillOpacity="0.9" />
-            </svg>
+            <Logo size={64} style={{ color: "#fff", marginRight: 0, marginLeft: 0 }} />
           </div>
           <h2 className="auth-brand-title">Creatacial</h2>
           <p className="auth-brand-tagline">

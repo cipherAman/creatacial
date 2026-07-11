@@ -9,7 +9,7 @@ export function Logo({ size = 24, className, style }: { size?: number; className
       style={{ display: "inline-block", flexShrink: 0, marginRight: -8, marginLeft: -4, ...style }}
       xmlns="http://www.w3.org/2000/svg"
     >
-      <g transform="translate(0,356) scale(0.1,-0.1)" fill="currentColor" stroke="currentColor" strokeWidth="30">
+      <g transform="translate(0,356) scale(0.1,-0.1)" fill="currentColor" stroke="currentColor" strokeWidth="10">
         <path d="M1888 2963 c6 -2 18 -2 25 0 6 3 1 5 -13 5 -14 0 -19 -2 -12 -5z" />
       <path d="M1460 2915 c-420 -69 -756 -326 -953 -730 -191 -390 -185 -864 15
 -1208 15 -26 28 -50 28 -53 0 -3 4 -10 10 -17 5 -7 41 -51 79 -98 l69 -86 -65
