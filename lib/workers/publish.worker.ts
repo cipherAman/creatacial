@@ -10,10 +10,11 @@ import { getProvider } from "@/lib/providers";
 import { enqueueNotification } from "@/lib/queues";
 import type { PublishJobData } from "@/lib/queues";
 
-const connection = {
-  host: process.env.REDIS_HOST || "localhost",
-  port: parseInt(process.env.REDIS_PORT || "6379"),
-};
+import IORedis from "ioredis";
+
+const connection = new IORedis(process.env.REDIS_URL || "redis://localhost:6379", {
+  maxRetriesPerRequest: null,
+}) as any;
 
 async function updateParentPostStatus(postId: string) {
   const platforms = await prisma.postPlatform.findMany({

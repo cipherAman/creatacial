@@ -4,10 +4,11 @@
 import { Queue } from "bullmq";
 import { QUEUES } from "@/lib/constants";
 
-const connection = {
-  host: process.env.REDIS_HOST || "localhost",
-  port: parseInt(process.env.REDIS_PORT || "6379"),
-};
+import IORedis from "ioredis";
+
+const connection = new IORedis(process.env.REDIS_URL || "redis://localhost:6379", {
+  maxRetriesPerRequest: null,
+}) as any;
 
 // ─── Publish Queue ──────────────────────────────────────
 
@@ -19,7 +20,7 @@ export interface PublishJobData {
   mediaUrls?: string[];
 }
 
-export const publishQueue = new Queue<PublishJobData>(QUEUES.PUBLISH, { connection });
+export const publishQueue = new Queue<PublishJobData, any, string>(QUEUES.PUBLISH, { connection });
 
 // ─── Analytics Queue ────────────────────────────────────
 
@@ -29,7 +30,7 @@ export interface AnalyticsJobData {
   postId?: string;
 }
 
-export const analyticsQueue = new Queue<AnalyticsJobData>(QUEUES.ANALYTICS, { connection });
+export const analyticsQueue = new Queue<AnalyticsJobData, any, string>(QUEUES.ANALYTICS, { connection });
 
 // ─── AI Queue ───────────────────────────────────────────
 
@@ -40,7 +41,7 @@ export interface AiJobData {
   callbackId?: string;
 }
 
-export const aiQueue = new Queue<AiJobData>(QUEUES.AI, { connection });
+export const aiQueue = new Queue<AiJobData, any, string>(QUEUES.AI, { connection });
 
 // ─── Report Queue ───────────────────────────────────────
 
@@ -50,7 +51,7 @@ export interface ReportJobData {
   dateRange?: { start: string; end: string };
 }
 
-export const reportQueue = new Queue<ReportJobData>(QUEUES.REPORT, { connection });
+export const reportQueue = new Queue<ReportJobData, any, string>(QUEUES.REPORT, { connection });
 
 // ─── Notification Queue ─────────────────────────────────
 
@@ -63,7 +64,7 @@ export interface NotificationJobData {
   data?: Record<string, unknown>;
 }
 
-export const notificationQueue = new Queue<NotificationJobData>(QUEUES.NOTIFICATION, { connection });
+export const notificationQueue = new Queue<NotificationJobData, any, string>(QUEUES.NOTIFICATION, { connection });
 
 // ─── Helper: Add jobs with standard options ─────────────
 

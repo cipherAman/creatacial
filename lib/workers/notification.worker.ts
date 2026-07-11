@@ -8,10 +8,11 @@ import { prisma } from "@/lib/prisma";
 import type { NotificationJobData } from "@/lib/queues";
 import type { NotificationType } from "@/generated/prisma/client";
 
-const connection = {
-  host: process.env.REDIS_HOST || "localhost",
-  port: parseInt(process.env.REDIS_PORT || "6379"),
-};
+import IORedis from "ioredis";
+
+const connection = new IORedis(process.env.REDIS_URL || "redis://localhost:6379", {
+  maxRetriesPerRequest: null,
+}) as any;
 
 export const notificationWorker = new Worker<NotificationJobData>(
   QUEUES.NOTIFICATION,
