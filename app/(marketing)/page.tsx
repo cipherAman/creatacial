@@ -7,6 +7,7 @@ import { Logo } from "@/components/logo";
 export default function LandingPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [previewTab, setPreviewTab] = useState("Overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -33,6 +34,17 @@ export default function LandingPage() {
           </nav>
 
           <div className="lp-nav-right">
+            <button
+              type="button"
+              className="lp-mobile-toggle"
+              aria-label="Toggle menu"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
+
             {isAuthenticated ? (
               <>
                 <Link href="/dashboard" className="lp-btn lp-btn-fill">Dashboard</Link>
@@ -55,6 +67,24 @@ export default function LandingPage() {
               </>
             )}
           </div>
+        </div>
+
+        {/* Mobile overlay menu */}
+        <div className={`lp-mobile-menu ${mobileMenuOpen ? "lp-mobile-open" : ""}`}>
+          <Link href="#publish" onClick={() => setMobileMenuOpen(false)}>Publish</Link>
+          <Link href="#analyze" onClick={() => setMobileMenuOpen(false)}>Analyze</Link>
+          <Link href="#schedule" onClick={() => setMobileMenuOpen(false)}>Schedule</Link>
+          <Link href="/docs" onClick={() => setMobileMenuOpen(false)}>Docs</Link>
+          {isAuthenticated ? (
+            <Link href="/dashboard" className="lp-mobile-cta" onClick={() => setMobileMenuOpen(false)}>Dashboard</Link>
+          ) : (
+            <>
+              <Link href="/login" onClick={() => setMobileMenuOpen(false)}>Log in</Link>
+              <Link href="/register" className="lp-mobile-cta" onClick={() => setMobileMenuOpen(false)}>
+                Get started — it&apos;s free
+              </Link>
+            </>
+          )}
         </div>
       </header>
 

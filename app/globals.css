@@ -1802,3 +1802,397 @@ select option {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
 }
+
+/* ─── Auth Layout (Premium Split-Screen) ──────────────── */
+
+.auth-shell {
+  display: flex;
+  min-height: 100vh;
+  background: #fff;
+}
+
+.auth-brand {
+  flex: 0 0 44%;
+  background: linear-gradient(145deg, #0f0f0f 0%, #1a1a2e 40%, #16213e 70%, #0f0f0f 100%);
+  background-size: 300% 300%;
+  animation: auth-gradient 12s ease infinite;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+@keyframes auth-gradient {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.auth-brand-inner {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 40px;
+  color: #fff;
+}
+
+.auth-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24px;
+  animation: float 6s ease-in-out infinite;
+}
+
+.auth-brand-title {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+  color: #fff;
+}
+
+.auth-brand-tagline {
+  font-size: 18px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.6);
+  line-height: 1.5;
+  margin: 0 0 40px;
+}
+
+.auth-brand-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.auth-brand-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.auth-brand-stat strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.auth-brand-stat span {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.auth-brand-stat-divider {
+  width: 1px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Decorative shapes */
+.auth-brand-shape {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.06;
+  background: #fff;
+}
+
+.auth-brand-shape-1 {
+  width: 300px;
+  height: 300px;
+  top: -80px;
+  right: -60px;
+  animation: float 8s ease-in-out infinite;
+}
+
+.auth-brand-shape-2 {
+  width: 200px;
+  height: 200px;
+  bottom: -40px;
+  left: -30px;
+  animation: float 10s ease-in-out infinite reverse;
+}
+
+.auth-brand-shape-3 {
+  width: 120px;
+  height: 120px;
+  top: 50%;
+  left: 15%;
+  animation: float 7s ease-in-out infinite 1s;
+}
+
+.auth-form-panel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background: #fff;
+}
+
+.auth-form-container {
+  width: 100%;
+  max-width: 380px;
+}
+
+@media (max-width: 768px) {
+  .auth-shell {
+    flex-direction: column;
+  }
+
+  .auth-brand {
+    flex: 0 0 auto;
+    padding: 48px 24px 36px;
+    min-height: auto;
+  }
+
+  .auth-brand-tagline {
+    font-size: 15px;
+    margin-bottom: 24px;
+  }
+
+  .auth-brand-stats {
+    gap: 14px;
+  }
+
+  .auth-brand-stat strong {
+    font-size: 16px;
+  }
+
+  .auth-brand-stat span {
+    font-size: 10px;
+  }
+
+  .auth-brand-shape {
+    display: none;
+  }
+
+  .auth-form-panel {
+    padding: 32px 20px 48px;
+  }
+}
+
+/* ─── Landing Mobile Nav ──────────────────────────────── */
+
+.lp-mobile-toggle {
+  display: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+  color: #1a1a1a;
+  position: relative;
+  z-index: 52;
+}
+
+.lp-mobile-toggle span {
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+  transition: all 200ms ease;
+}
+
+.lp-mobile-toggle span + span {
+  margin-top: 4px;
+}
+
+.lp-mobile-menu {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .lp-mobile-toggle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .lp-nav-right .lp-btn:not(.lp-btn-fill) {
+    display: none;
+  }
+
+  .lp-mobile-menu {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 51;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: 80px 24px 32px;
+    flex-direction: column;
+    gap: 4px;
+    animation: fadeIn 0.25s ease-out;
+  }
+
+  .lp-mobile-menu.lp-mobile-open {
+    display: flex;
+  }
+
+  .lp-mobile-menu a {
+    display: block;
+    padding: 14px 16px;
+    font-size: 16px;
+    font-weight: 500;
+    color: #1a1a1a;
+    text-decoration: none;
+    border-radius: 10px;
+    transition: background 150ms;
+  }
+
+  .lp-mobile-menu a:hover {
+    background: #f5f5f5;
+  }
+
+  .lp-mobile-menu .lp-mobile-cta {
+    margin-top: 16px;
+    padding: 14px;
+    background: #1a1a1a;
+    color: #fff;
+    text-align: center;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    text-decoration: none;
+  }
+}
+
+/* ─── Enhanced LP Button Effects ──────────────────────── */
+
+.lp-btn-fill {
+  position: relative;
+  overflow: hidden;
+  transition: transform 200ms ease, box-shadow 200ms ease, background 200ms ease;
+}
+
+.lp-btn-fill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.lp-btn-fill:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.lp-btn-lg {
+  position: relative;
+}
+
+.lp-btn-lg::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(26,26,26,0.3), transparent);
+  opacity: 0;
+  transition: opacity 200ms;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.lp-btn-lg:hover::after {
+  opacity: 1;
+}
+
+/* ─── Dashboard Loading Skeleton ──────────────────────── */
+
+.skeleton-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  overflow: hidden;
+}
+
+.skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--bg-hover) 25%, var(--bg-elevated) 50%, var(--bg-hover) 75%);
+  background-size: 400% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+.skeleton-line-short { width: 60%; }
+.skeleton-line-medium { width: 80%; }
+.skeleton-line-full { width: 100%; }
+.skeleton-line-lg { height: 28px; width: 40%; }
+
+.skeleton-circle {
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--bg-hover) 25%, var(--bg-elevated) 50%, var(--bg-hover) 75%);
+  background-size: 400% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+/* ─── Improved LP Feature Cards on Hover ──────────────── */
+
+.lp-feature-text {
+  transition: transform 300ms ease;
+}
+
+.lp-feature:hover .lp-feature-text {
+  transform: translateY(-2px);
+}
+
+.lp-feature-link {
+  position: relative;
+}
+
+.lp-feature-link::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 0;
+  height: 1.5px;
+  background: #1a1a1a;
+  transition: width 250ms ease;
+}
+
+.lp-feature-link:hover::after {
+  width: 100%;
+}
+
+.lp-feature-link:hover {
+  opacity: 1;
+}
+
+/* ─── Smooth LP Number Counter Feel ──────────────────── */
+
+.lp-numbers-row > div {
+  transition: transform 300ms ease;
+}
+
+.lp-numbers-row > div:hover {
+  transform: translateY(-4px);
+}
+
+/* ─── LP Channel List Hover ──────────────────────────── */
+
+.lp-channel-list span {
+  position: relative;
+  padding-bottom: 2px;
+}
+
+.lp-channel-list span::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: 1.5px;
+  background: #1a1a1a;
+  transition: all 250ms ease;
+}
+
+.lp-channel-list span:hover::after {
+  width: 100%;
+  left: 0;
+}
