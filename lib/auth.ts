@@ -9,9 +9,7 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.NEXT_PUBLIC_APP_URL && !process.env.NEXT_PUBLIC_APP_URL.includes("localhost")
     ? process.env.NEXT_PUBLIC_APP_URL
-    : {
-        allowedHosts: ["localhost:3000", "127.0.0.1:3000"],
-      },
+    : process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000",
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
