@@ -204,7 +204,7 @@ export default function ComposePage() {
   };
 
   useEffect(() => {
-    async function loadAccounts() {
+    async function loadInitialData() {
       try {
         const data = await gql<{ socialAccounts: SocialAccount[] }>(`
           query GetComposeAccounts {
@@ -219,7 +219,57 @@ export default function ComposePage() {
           }
         `);
         setAccounts(data.socialAccounts);
-        if (data.socialAccounts.length > 0 && data.socialAccounts[0]) {
+        
+        let hasPreselected = false;
+
+        // Check if we are editing or viewing an existing post
+        if (typeof window !== "undefined") {
+          const urlParams = new URLSearchParams(window.location.search);
+          const editId = urlParams.get("edit");
+          
+          if (editId) {
+            const postData = await gql<{ post: any }>(`
+              query GetPost($id: String!) {
+                post(id: $id) {
+                  id
+                  content
+                  status
+                  mediaIds
+                  scheduledAt
+                  platforms {
+                    platform
+                  }
+                }
+              }
+            `, { id: editId });
+
+            if (postData.post) {
+              setContent(postData.post.content);
+              if (postData.post.mediaIds) {
+                setMediaUrls(postData.post.mediaIds);
+              }
+              if (postData.post.scheduledAt) {
+                setScheduling(true);
+                const d = new Date(postData.post.scheduledAt);
+                const tzoffset = d.getTimezoneOffset() * 60000;
+                const localISOTime = new Date(d.getTime() - tzoffset).toISOString().slice(0, 16);
+                setScheduledDate(localISOTime);
+              }
+              // Pre-select the platforms used in the post
+              const platforms = postData.post.platforms.map((p: any) => p.platform);
+              const matchedAccounts = data.socialAccounts
+                .filter((a) => platforms.includes(a.platform))
+                .map((a) => a.id);
+              
+              if (matchedAccounts.length > 0) {
+                setSelectedAccounts(matchedAccounts);
+                hasPreselected = true;
+              }
+            }
+          }
+        }
+
+        if (!hasPreselected && data.socialAccounts.length > 0 && data.socialAccounts[0]) {
           setSelectedAccounts([data.socialAccounts[0].id]);
         }
       } catch (err: any) {
@@ -229,7 +279,7 @@ export default function ComposePage() {
       }
     }
 
-    loadAccounts();
+    loadInitialData();
   }, []);
 
   const getMinMaxLen = () => {
