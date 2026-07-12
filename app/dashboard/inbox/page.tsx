@@ -534,7 +534,7 @@ export default function InboxPage() {
                 {/* Suggested Replies */}
                 <div style={{ padding: "14px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-card)", display: "flex", flexDirection: "column", gap: 10 }}>
                   <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6 }}>
-                    <SparklesIcon size={12} color="var(--violet-500)" /> AI Suggested Replies:
+                    <span style={{ color: "var(--violet-500)", display: "flex", alignItems: "center" }}><SparklesIcon size={12} /></span> AI Suggested Replies:
                   </span>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {getSuggestedReplies(selectedComment).map((suggestion, idx) => (
