@@ -117,13 +117,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   };
 
-  const getInitials = () => {
-    if (!user) return "U";
-    if (user.name) {
-      const parts = user.name.split(" ");
-      return parts.map((p) => p[0]).join("").toUpperCase().slice(0, 2);
+  const getAvatarGradient = (str: string) => {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = str.charCodeAt(i) + ((hash << 5) - hash);
     }
-    return user.email[0]?.toUpperCase() || "U";
+    const c1 = `hsl(${Math.abs(hash) % 360}, 75%, 65%)`;
+    const c2 = `hsl(${(Math.abs(hash) + 45) % 360}, 75%, 45%)`;
+    return `linear-gradient(135deg, ${c1}, ${c2})`;
   };
 
   return (
@@ -206,14 +207,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         }}>
           <div style={{
             width: 32, height: 32, borderRadius: "var(--radius-full)",
-            background: "linear-gradient(135deg, var(--primary-500), var(--violet-500))",
+            background: user?.avatarUrl ? "none" : (user ? getAvatarGradient(user.name || user.email) : "var(--bg-hover)"),
             display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 13, fontWeight: 600, color: "#fff",
             backgroundSize: "cover",
             backgroundPosition: "center",
             backgroundImage: user?.avatarUrl ? `url(${user.avatarUrl})` : "none",
           }}>
-            {!user?.avatarUrl && getInitials()}
+            {!user?.avatarUrl && <Logo size={18} style={{ color: "#fff", marginLeft: 0, marginRight: 0 }} />}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
