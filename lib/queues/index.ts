@@ -1,14 +1,13 @@
 // ─── Queue Definitions ──────────────────────────────────
 // Central BullMQ queue registry with typed job data
 
-import { Queue } from "bullmq";
-import { QUEUES } from "@/lib/constants";
+import { Client } from "@upstash/qstash";
 
-import IORedis from "ioredis";
+const qstash = new Client({
+  token: process.env.QSTASH_TOKEN || "mock-token",
+});
 
-const connection = new IORedis(process.env.REDIS_URL || "redis://localhost:6379", {
-  maxRetriesPerRequest: null,
-}) as any;
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000";
 
 // ─── Publish Queue ──────────────────────────────────────
 
@@ -20,8 +19,6 @@ export interface PublishJobData {
   mediaUrls?: string[];
 }
 
-export const publishQueue = new Queue<PublishJobData, any, string>(QUEUES.PUBLISH, { connection });
-
 // ─── Analytics Queue ────────────────────────────────────
 
 export interface AnalyticsJobData {
@@ -29,8 +26,6 @@ export interface AnalyticsJobData {
   type: "sync_profile" | "sync_post_metrics" | "full_sync";
   postId?: string;
 }
-
-export const analyticsQueue = new Queue<AnalyticsJobData, any, string>(QUEUES.ANALYTICS, { connection });
 
 // ─── AI Queue ───────────────────────────────────────────
 
@@ -41,8 +36,6 @@ export interface AiJobData {
   callbackId?: string;
 }
 
-export const aiQueue = new Queue<AiJobData, any, string>(QUEUES.AI, { connection });
-
 // ─── Report Queue ───────────────────────────────────────
 
 export interface ReportJobData {
@@ -50,8 +43,6 @@ export interface ReportJobData {
   type: "weekly" | "monthly" | "custom";
   dateRange?: { start: string; end: string };
 }
-
-export const reportQueue = new Queue<ReportJobData, any, string>(QUEUES.REPORT, { connection });
 
 // ─── Notification Queue ─────────────────────────────────
 
@@ -64,31 +55,29 @@ export interface NotificationJobData {
   data?: Record<string, unknown>;
 }
 
-export const notificationQueue = new Queue<NotificationJobData, any, string>(QUEUES.NOTIFICATION, { connection });
+// ─── Helper: Add jobs with QStash ───────────────────────
 
-// ─── Helper: Add jobs with standard options ─────────────
-
-export async function enqueuePublish(data: PublishJobData, delay?: number) {
-  return publishQueue.add("publish", data, {
-    delay,
-    attempts: 3,
-    backoff: { type: "exponential", delay: 5000 },
-    removeOnComplete: { count: 1000 },
-    removeOnFail: { count: 5000 },
+export async function enqueuePublish(data: PublishJobData, delayInMs?: number) {
+  return qstash.publishJSON({
+    url: `${APP_URL}/api/webhooks/qstash?type=publish`,
+    body: data,
+    delay: delayInMs ? Math.floor(delayInMs / 1000) : 0,
+    retries: 3,
   });
 }
 
 export async function enqueueAnalytics(data: AnalyticsJobData) {
-  return analyticsQueue.add("sync", data, {
-    attempts: 2,
-    backoff: { type: "fixed", delay: 10000 },
-    removeOnComplete: { count: 500 },
+  return qstash.publishJSON({
+    url: `${APP_URL}/api/webhooks/qstash?type=analytics`,
+    body: data,
+    retries: 2,
   });
 }
 
 export async function enqueueNotification(data: NotificationJobData) {
-  return notificationQueue.add("notify", data, {
-    attempts: 3,
-    removeOnComplete: { count: 1000 },
+  return qstash.publishJSON({
+    url: `${APP_URL}/api/webhooks/qstash?type=notification`,
+    body: data,
+    retries: 3,
   });
 }
