@@ -252,12 +252,7 @@ function getMockAiResponse(prompt: string, stats?: any): string {
 You're seeing great growth! Let me know if you want me to write a post to celebrate these milestones.`;
   }
   
-  const hingesKeywords = ["bhai", "karo", "kaise", "likho", "likh", "kya", "yaar", "bol", "mast", "post", "hinglish"];
-  if (hingesKeywords.some(kw => p.includes(kw))) {
-    return `Arre bhai! Bilkul, main aapke liye ekdam mast social media post likh deta hoon. 
 
-Aap mujhe topic batao (jaise tech trends, growth hacking, ya general update), aur kis platform ke liye likhna hai (Threads, LinkedIn, ya Instagram). Fir hum solid copy ready kar denge! 😎`;
-  }
 
   if (p.includes("thread") || p.includes("threads") || p.includes("threads post")) {
     return `1/5 AI is moving faster than ever. If you're not integrating it into your daily social media workflow, you're falling behind. Here's a breakdown of how to supercharge your reach using Creatacial. 👇
