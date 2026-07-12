@@ -109,6 +109,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [fetchingTimeSeries, setFetchingTimeSeries] = useState(false);
   const [error, setError] = useState("");
+  const [selectedPost, setSelectedPost] = useState<Post | null>(null);
 
   // Fetch static dashboard data on mount
   useEffect(() => {
@@ -383,41 +384,137 @@ export default function DashboardPage() {
           <a href="/dashboard/compose" className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>View All</a>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
           {posts.length === 0 ? (
-            <div style={{ textAlign: "center", padding: 32, color: "var(--text-muted)", fontSize: 13 }}>
+            <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: 32, color: "var(--text-muted)", fontSize: 13, background: "var(--bg-surface)", borderRadius: "var(--radius-md)", border: "1px dashed var(--border)" }}>
               No posts found. Create your first post!
             </div>
           ) : (
             posts.map((post) => (
-              <div key={post.id} className="recent-post-row">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 450, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {post.content}
+              <div key={post.id} className="glass-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, cursor: "pointer" }} onClick={() => setSelectedPost(post)}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {post.platforms.length > 0 ? post.platforms.map((p) => {
+                      const meta = platformMetadata[p.platform];
+                      return meta ? (
+                        <div key={p.id} style={{
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          width: 24, height: 24, borderRadius: "50%", background: meta.bg, color: meta.color
+                        }} title={meta.name}>
+                          {meta.icon}
+                        </div>
+                      ) : null;
+                    }) : (
+                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Draft</span>
+                    )}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4, display: "flex", gap: 12 }}>
-                    <span>
-                      {post.platforms.map((p) => {
-                        const meta = platformMetadata[p.platform];
-                        return meta?.name || p.platform;
-                      }).join(", ") || "No Platform"}
-                    </span>
-                    <span>
-                      {post.scheduledAt ? `Scheduled: ${new Date(post.scheduledAt).toLocaleDateString()}` : "Published"}
-                    </span>
-                  </div>
+                  <span className={`badge ${
+                    post.status === "PUBLISHED" ? "badge-success" :
+                    post.status === "SCHEDULED" ? "badge-warning" : "badge-primary"
+                  }`}>
+                    {post.status}
+                  </span>
                 </div>
-                <span className={`badge ${
-                  post.status === "PUBLISHED" ? "badge-success" :
-                  post.status === "SCHEDULED" ? "badge-warning" : "badge-primary"
-                }`}>
-                  {post.status}
-                </span>
+                
+                <p style={{ fontSize: 13, color: "var(--text-primary)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                  {post.content || <span style={{ color: "var(--text-muted)", fontStyle: "italic" }}>Empty content</span>}
+                </p>
+                
+                <div style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "var(--text-muted)" }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                    <CalendarIcon size={12} />
+                    {post.scheduledAt ? new Date(post.scheduledAt).toLocaleDateString() : new Date(post.createdAt).toLocaleDateString()}
+                  </span>
+                  <a href={`/dashboard/compose?edit=${post.id}`} onClick={e => e.stopPropagation()} style={{ color: "var(--text-secondary)", fontWeight: 500, textDecoration: "none" }}>
+                    {post.status === "PUBLISHED" ? "View Details" : "Edit Post"} →
+                  </a>
+                </div>
               </div>
             ))
           )}
         </div>
       </div>
+
+      {/* Post Detail Modal */}
+      {selectedPost && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)", padding: 24 }} onClick={() => setSelectedPost(null)}>
+          <div className="animate-scale-in" style={{ background: "var(--bg-surface)", width: 600, maxWidth: "100%", borderRadius: "var(--radius-lg)", boxShadow: "0 20px 40px rgba(0,0,0,0.2)", overflow: "hidden", display: "flex", flexDirection: "column", maxHeight: "90vh" }} onClick={e => e.stopPropagation()}>
+            <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--bg-elevated)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <h2 style={{ fontSize: 18, fontWeight: 650 }}>Post Details</h2>
+                <span className={`badge ${
+                  selectedPost.status === "PUBLISHED" ? "badge-success" :
+                  selectedPost.status === "SCHEDULED" ? "badge-warning" : "badge-primary"
+                }`}>
+                  {selectedPost.status}
+                </span>
+              </div>
+              <button onClick={() => setSelectedPost(null)} className="btn btn-ghost" style={{ padding: 6 }}>
+                ✕
+              </button>
+            </div>
+            
+            <div style={{ padding: 24, overflowY: "auto" }}>
+              <div style={{ marginBottom: 24 }}>
+                <h3 style={{ fontSize: 12, fontWeight: 650, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Content</h3>
+                <div style={{ background: "var(--bg-hover)", padding: 16, borderRadius: "var(--radius-md)", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                  {selectedPost.content || <span style={{ color: "var(--text-muted)", fontStyle: "italic" }}>No content provided.</span>}
+                </div>
+              </div>
+              
+              <div style={{ marginBottom: 24 }}>
+                <h3 style={{ fontSize: 12, fontWeight: 650, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Platforms</h3>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {selectedPost.platforms.length === 0 ? (
+                    <div style={{ fontSize: 13, color: "var(--text-muted)" }}>No platforms selected.</div>
+                  ) : (
+                    selectedPost.platforms.map(p => {
+                      const meta = platformMetadata[p.platform] || { name: p.platform, icon: null, color: "#666", bg: "#eee" };
+                      return (
+                        <div key={p.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                            <div style={{ width: 32, height: 32, borderRadius: "50%", background: meta.bg, color: meta.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {meta.icon}
+                            </div>
+                            <div>
+                              <div style={{ fontSize: 13, fontWeight: 600 }}>{meta.name}</div>
+                              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>@{p.username}</div>
+                            </div>
+                          </div>
+                          <span className={`badge ${p.status === "PUBLISHED" ? "badge-success" : p.status === "FAILED" ? "badge-error" : "badge-warning"}`}>
+                            {p.status}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+              
+              <div style={{ display: "flex", gap: 24, fontSize: 13 }}>
+                <div>
+                  <div style={{ color: "var(--text-muted)", marginBottom: 4, fontSize: 11, textTransform: "uppercase", fontWeight: 600 }}>Created At</div>
+                  <div>{new Date(selectedPost.createdAt).toLocaleString()}</div>
+                </div>
+                {selectedPost.scheduledAt && (
+                  <div>
+                    <div style={{ color: "var(--text-muted)", marginBottom: 4, fontSize: 11, textTransform: "uppercase", fontWeight: 600 }}>Scheduled For</div>
+                    <div>{new Date(selectedPost.scheduledAt).toLocaleString()}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            <div style={{ padding: "16px 24px", borderTop: "1px solid var(--border)", display: "flex", justifyContent: "flex-end", gap: 12, background: "var(--bg-elevated)" }}>
+              <button onClick={() => setSelectedPost(null)} className="btn btn-ghost">Close</button>
+              <a href={`/dashboard/compose?edit=${selectedPost.id}`} className="btn btn-primary" style={{ textDecoration: "none" }}>
+                {selectedPost.status === "PUBLISHED" ? "View Analytics" : "Edit Post"}
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
