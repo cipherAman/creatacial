@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { InboxIcon, ThreadsIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon } from "@/components/icons";
+import { InboxIcon, ThreadsIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon, SparklesIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
 
 interface Notification {
@@ -125,8 +125,8 @@ export default function InboxPage() {
 
   const loadNotifications = async () => {
     try {
-      const data = await gql<{ notifications: Notification[]; unreadNotificationCount: number }>(`
-        query GetNotifications {
+      const data = await gql<{ notifications: Notification[]; unreadNotificationCount: number; socialAccounts: any[] }>(`
+        query GetInboxData {
           notifications(limit: 50) {
             id
             type
@@ -136,10 +136,19 @@ export default function InboxPage() {
             createdAt
           }
           unreadNotificationCount
+          socialAccounts {
+            id
+          }
         }
       `);
       setNotifications(data.notifications);
       setUnreadCount(data.unreadNotificationCount);
+      
+      // Remove static mock inbox comments if the user has actually connected any social accounts
+      if (data.socialAccounts && data.socialAccounts.length > 0) {
+        setComments([]);
+        setSelectedCommentId("");
+      }
     } catch (err: any) {
       setError(err.message || "Failed to load notifications");
     } finally {
@@ -398,36 +407,44 @@ export default function InboxPage() {
           <div className="card inbox-list" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
             <h3 style={{ fontSize: 14, fontWeight: 650, padding: "4px 8px", marginBottom: 8, borderBottom: "1px solid var(--border)" }}>Active Comments</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1 }}>
-              {comments.map((c) => {
-                const isSelected = c.id === selectedCommentId;
-                return (
-                  <div
-                    key={c.id}
-                    onClick={() => setSelectedCommentId(c.id)}
-                    style={{
-                      padding: 12,
-                      borderRadius: "var(--radius-md)",
-                      border: isSelected ? "1px solid var(--text-primary)" : "1px solid var(--border)",
-                      background: isSelected ? "var(--bg-hover)" : "var(--bg-card)",
-                      cursor: "pointer",
-                      transition: "all var(--transition-fast)",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                      <span style={{ fontSize: 12, fontWeight: 600 }}>{c.authorName}</span>
-                      <span style={{ color: "var(--text-secondary)", display: "flex", alignItems: "center" }}>
-                        {getPlatformIcon(c.platform)}
-                      </span>
+              {comments.length === 0 ? (
+                <div style={{ padding: 24, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
+                  No active comments. When your connected accounts receive comments, they will appear here.
+                </div>
+              ) : (
+                comments.map((c) => {
+                  const isSelected = c.id === selectedCommentId;
+                  return (
+                    <div
+                      key={c.id}
+                      onClick={() => setSelectedCommentId(c.id)}
+                      style={{
+                        padding: 12,
+                        borderRadius: "var(--radius-md)",
+                        border: isSelected ? "1px solid var(--border-strong)" : "1px solid var(--border)",
+                        background: isSelected ? "var(--bg-hover)" : "var(--bg-card)",
+                        cursor: "pointer",
+                        transition: "all var(--transition-fast)",
+                        boxShadow: isSelected ? "var(--shadow-sm)" : "none",
+                        transform: isSelected ? "translateY(-1px)" : "none"
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                        <span style={{ fontSize: 13, fontWeight: 600 }}>{c.authorName}</span>
+                        <span style={{ color: "var(--text-secondary)", display: "flex", alignItems: "center", background: "var(--bg-elevated)", padding: 4, borderRadius: "50%" }}>
+                          {getPlatformIcon(c.platform)}
+                        </span>
+                      </div>
+                      <p style={{ fontSize: 11, color: "var(--text-muted)", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap", marginBottom: 4 }}>
+                        Post: {c.postTitle}
+                      </p>
+                      <p style={{ fontSize: 12, color: "var(--text-primary)", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                        "{c.text}"
+                      </p>
                     </div>
-                    <p style={{ fontSize: 11, color: "var(--text-muted)", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap", marginBottom: 4 }}>
-                      Post: {c.postTitle}
-                    </p>
-                    <p style={{ fontSize: 12, color: "var(--text-primary)", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
-                      "{c.text}"
-                    </p>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -515,9 +532,9 @@ export default function InboxPage() {
                 </div>
 
                 {/* Suggested Replies */}
-                <div style={{ padding: "12px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-card)", display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ padding: "14px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-card)", display: "flex", flexDirection: "column", gap: 10 }}>
                   <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6 }}>
-                    💡 AI Suggested Replies:
+                    <SparklesIcon size={12} color="var(--violet-500)" /> AI Suggested Replies:
                   </span>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {getSuggestedReplies(selectedComment).map((suggestion, idx) => (
@@ -526,14 +543,24 @@ export default function InboxPage() {
                         onClick={() => setReplyText(suggestion)}
                         className="btn btn-secondary btn-sm"
                         style={{
-                          fontSize: 11,
-                          padding: "6px 12px",
-                          background: "var(--bg-input)",
+                          fontSize: 12,
+                          padding: "6px 14px",
+                          background: "var(--bg-hover)",
                           border: "1px solid var(--border)",
-                          borderRadius: "var(--radius-sm)",
+                          borderRadius: "var(--radius-full)",
                           textAlign: "left",
                           cursor: "pointer",
-                          transition: "all var(--transition-fast)"
+                          transition: "all var(--transition-fast)",
+                          color: "var(--text-primary)",
+                          boxShadow: "0 1px 2px rgba(0,0,0,0.02)"
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.borderColor = "var(--border-strong)";
+                          e.currentTarget.style.transform = "translateY(-1px)";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.borderColor = "var(--border)";
+                          e.currentTarget.style.transform = "translateY(0)";
                         }}
                       >
                         {suggestion}
