@@ -837,37 +837,47 @@ select option {
       grid-template-columns: 1fr;
       min-height: 0;
       width: 100%;
+      margin: 0;
     }
 
     .inbox-list,
     .inbox-detail {
       min-height: 0;
       width: 100%;
+      border-radius: var(--radius-md) !important;
     }
 
     .inbox-detail-container {
-      height: calc(100vh - 180px) !important;
+      height: calc(100vh - 170px) !important;
     }
 
     .inbox-messages-body {
-      padding: 14px;
+      padding: 12px;
     }
 
     .inbox-message-bubble {
-      max-width: 100%;
+      max-width: 88%;
+    }
+
+    .inbox-ai-suggestions {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
+      padding-bottom: 4px !important;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .inbox-ai-suggestions button {
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      font-size: 11px !important;
+      padding: 5px 12px !important;
     }
 
     .inbox-reply-footer {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .inbox-reply-footer textarea {
-      width: 100%;
-    }
-
-    .inbox-reply-footer button {
-      width: 100%;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
     }
 
     .ai-shell {

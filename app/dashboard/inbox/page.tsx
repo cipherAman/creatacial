@@ -553,7 +553,7 @@ export default function InboxPage() {
                   <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6 }}>
                     <span style={{ color: "var(--violet-500)", display: "flex", alignItems: "center" }}><SparklesIcon size={12} /></span> AI Suggested Replies:
                   </span>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <div className="inbox-ai-suggestions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {getSuggestedReplies(selectedComment).map((suggestion, idx) => (
                       <button
                         key={idx}
