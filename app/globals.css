@@ -941,9 +941,6 @@ select option {
       text-align: left;
       justify-content: flex-start;
     }
-  }
-
-  @media (max-width: 1023px) {
     .settings-grid {
       grid-template-columns: 1fr !important;
       gap: 16px !important;
@@ -960,20 +957,6 @@ select option {
     .settings-grid > div:first-child button {
       white-space: nowrap !important;
       flex-shrink: 0 !important;
-    }
-
-    .compose-editor-grid {
-      grid-template-columns: 1fr !important;
-    }
-
-    .inbox-tabs button {
-      flex: 1 1 auto !important;
-    }
-
-    .inbox-shell {
-      grid-template-columns: 1fr !important;
-      min-height: 0 !important;
-      width: 100% !important;
     }
 
     .inbox-detail div[style*="calc(100vh - 112px)"] {
