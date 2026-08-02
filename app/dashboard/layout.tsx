@@ -37,7 +37,17 @@ interface UserProfile {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("cached_user_profile");
+        return cached ? JSON.parse(cached) : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -70,6 +80,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
 
       if (!token) {
+        localStorage.removeItem("cached_user_profile");
         window.location.href = "/login";
         return;
       }
@@ -87,10 +98,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           }
         `);
         setUser(data.me);
+        localStorage.setItem("cached_user_profile", JSON.stringify(data.me));
         setUnreadNotifications(data.unreadNotificationCount);
       } catch (err) {
         console.error("Failed to load user session info", err);
         localStorage.removeItem("session_token");
+        localStorage.removeItem("cached_user_profile");
         document.cookie = "session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
         document.cookie = "better-auth.session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
         window.location.href = "/login";
@@ -340,15 +353,36 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               alignItems: "center",
               justifyContent: "center",
               gap: 16,
+              minHeight: 320,
             }}>
-              <div className="animate-spin" style={{
-                width: 24,
-                height: 24,
-                borderRadius: "50%",
-                border: "2px solid rgba(255,255,255,0.1)",
-                borderTopColor: "var(--primary-500)",
-              }} />
-              <span style={{ fontSize: 13, color: "var(--text-muted)", letterSpacing: "0.05em" }}>
+              <svg
+                width="32"
+                height="32"
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="animate-spin"
+                style={{ color: "var(--primary-500)" }}
+              >
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeDasharray="32"
+                  strokeDashoffset="12"
+                  strokeLinecap="round"
+                  opacity="0.25"
+                />
+                <path
+                  d="M12 2C6.47715 2 2 6.47715 2 12C2 14.726 1.09072 17.2393 12 22"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-muted)", letterSpacing: "0.02em" }}>
                 Verifying session...
               </span>
             </div>
