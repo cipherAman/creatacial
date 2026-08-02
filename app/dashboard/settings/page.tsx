@@ -236,7 +236,7 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 24 }}>
+      <div className="settings-grid" style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 24 }}>
         {/* Sidebar */}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {TABS.map((item) => (
