@@ -404,7 +404,10 @@ export default function InboxPage() {
       {activeTab === "comments" && (
         <div className="inbox-shell" style={{ display: "grid", gridTemplateColumns: "320px minmax(0, 1fr)", gap: 16, minHeight: 480, width: "100%" }}>
           {/* Comments List */}
-          <div className="card inbox-list" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div
+            className={`card inbox-list ${selectedCommentId ? "inbox-mobile-hide" : ""}`}
+            style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}
+          >
             <h3 style={{ fontSize: 14, fontWeight: 650, padding: "4px 8px", marginBottom: 8, borderBottom: "1px solid var(--border)" }}>Active Comments</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1 }}>
               {comments.length === 0 ? (
@@ -449,24 +452,38 @@ export default function InboxPage() {
           </div>
 
           {/* Conversation Detail View */}
-          <div className="card inbox-detail" style={{ display: "flex", flexDirection: "column", padding: 0, overflow: "hidden", minWidth: 0 }}>
+          <div
+            className={`card inbox-detail ${!selectedCommentId ? "inbox-mobile-hide" : ""}`}
+            style={{ display: "flex", flexDirection: "column", padding: 0, overflow: "hidden", minWidth: 0 }}
+          >
             {selectedComment ? (
-              <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 112px)", minHeight: 0 }}>
-                {/* Header */}
-                <div style={{ padding: 16, borderBottom: "1px solid var(--border)", background: "var(--bg-elevated)" }}>
+              <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 112px)", minHeight: 0 }} className="inbox-detail-container">
+                {/* WhatsApp-style Header */}
+                <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)", background: "var(--bg-elevated)" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      {/* WhatsApp Back Button for Mobile */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCommentId("")}
+                        className="inbox-mobile-back-btn btn btn-ghost btn-icon"
+                        aria-label="Back to messages list"
+                        style={{ padding: "4px 8px", fontSize: 16 }}
+                      >
+                        ←
+                      </button>
                       <div style={{
-                        width: 32,
-                        height: 32,
+                        width: 34,
+                        height: 34,
                         borderRadius: "50%",
                         background: "var(--gradient-primary)",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: 12,
+                        fontSize: 13,
                         color: "#fff",
                         fontWeight: "bold",
+                        flexShrink: 0
                       }}>
                         {selectedComment.authorName.charAt(0)}
                       </div>
@@ -479,7 +496,7 @@ export default function InboxPage() {
                       {getPlatformIcon(selectedComment.platform)} {selectedComment.platform}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "6px 10px", background: "var(--bg-input)", borderRadius: 4, marginTop: 10 }}>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "6px 10px", background: "var(--bg-input)", borderRadius: 4, marginTop: 8 }}>
                     <strong>Original Post:</strong> "{selectedComment.postTitle}"
                   </div>
                 </div>
@@ -532,7 +549,7 @@ export default function InboxPage() {
                 </div>
 
                 {/* Suggested Replies */}
-                <div style={{ padding: "14px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-card)", display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ padding: "12px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-card)", display: "flex", flexDirection: "column", gap: 8 }}>
                   <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6 }}>
                     <span style={{ color: "var(--violet-500)", display: "flex", alignItems: "center" }}><SparklesIcon size={12} /></span> AI Suggested Replies:
                   </span>
@@ -553,14 +570,6 @@ export default function InboxPage() {
                           transition: "all var(--transition-fast)",
                           color: "var(--text-primary)",
                           boxShadow: "0 1px 2px rgba(0,0,0,0.02)"
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.borderColor = "var(--border-strong)";
-                          e.currentTarget.style.transform = "translateY(-1px)";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.borderColor = "var(--border)";
-                          e.currentTarget.style.transform = "translateY(0)";
                         }}
                       >
                         {suggestion}
