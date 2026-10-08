@@ -515,8 +515,8 @@ export default function SettingsPage() {
 
               <div>
                 <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>Active Members</h4>
-                <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius-md)", overflow: "hidden" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius-md)", overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 400 }}>
                     <thead>
                       <tr style={{ background: "rgba(255,255,255,0.02)", borderBottom: "1px solid var(--border)", textAlign: "left" }}>
                         <th style={{ padding: 12 }}>Name / Email</th>

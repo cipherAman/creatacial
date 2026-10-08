@@ -339,7 +339,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             <Link href="/dashboard/compose" className="btn btn-primary btn-sm dashboard-compose-button" style={{ marginLeft: 8 }}>
               <PlusIcon size={14} />
-              Compose
+              <span>Compose</span>
             </Link>
           </div>
         </header>

@@ -310,6 +310,7 @@ export default function MediaPage() {
           }}
         >
           <div
+            className="media-modal-grid"
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "var(--bg-card)",

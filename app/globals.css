@@ -775,6 +775,20 @@ select option {
     padding: 8px 10px;
     border-radius: var(--radius-md);
   }
+
+  .dashboard-stats-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .compose-panel-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .media-modal-grid {
+    grid-template-columns: 1fr !important;
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+  }
 }
 
   @media (max-width: 1023px) {
