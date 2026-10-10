@@ -36,11 +36,15 @@ if (process.env.NODE_ENV !== "production") {
 // ─── Cache Helpers ──────────────────────────────────────
 
 export async function cacheGet<T>(key: string): Promise<T | null> {
-  const data = await redis.get(key);
-  if (!data) return null;
   try {
-    return JSON.parse(data) as T;
-  } catch {
+    const data = await Promise.race([
+      redis.get(key),
+      new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Redis timeout")), 1000))
+    ]);
+    if (!data) return null;
+    return JSON.parse(data as string) as T;
+  } catch (err: any) {
+    console.warn(`[Redis] cacheGet timeout/error for ${key}:`, err.message);
     return null;
   }
 }
@@ -50,31 +54,53 @@ export async function cacheSet(
   value: unknown,
   ttlSeconds: number = 300
 ): Promise<void> {
-  await redis.set(key, JSON.stringify(value), "EX", ttlSeconds);
+  try {
+    await Promise.race([
+      redis.set(key, JSON.stringify(value), "EX", ttlSeconds),
+      new Promise<void>((_, reject) => setTimeout(() => reject(new Error("Redis timeout")), 1000))
+    ]);
+  } catch (err: any) {
+    console.warn(`[Redis] cacheSet timeout/error for ${key}:`, err.message);
+  }
 }
 
 export async function cacheDel(key: string): Promise<void> {
-  await redis.del(key);
+  try {
+    await Promise.race([
+      redis.del(key),
+      new Promise<void>((_, reject) => setTimeout(() => reject(new Error("Redis timeout")), 1000))
+    ]);
+  } catch (err: any) {
+    console.warn(`[Redis] cacheDel timeout/error for ${key}:`, err.message);
+  }
 }
 
 export async function cacheDelPattern(pattern: string): Promise<void> {
-  // Use SCAN instead of KEYS to avoid blocking the Redis event loop
-  const stream = redis.scanStream({ match: pattern, count: 100 });
-  const pipeline = redis.pipeline();
-  let hasKeys = false;
+  try {
+    await Promise.race([
+      (async () => {
+        const stream = redis.scanStream({ match: pattern, count: 100 });
+        const pipeline = redis.pipeline();
+        let hasKeys = false;
 
-  await new Promise<void>((resolve, reject) => {
-    stream.on("data", (keys: string[]) => {
-      for (const key of keys) {
-        pipeline.del(key);
-        hasKeys = true;
-      }
-    });
-    stream.on("end", () => resolve());
-    stream.on("error", reject);
-  });
+        await new Promise<void>((resolve, reject) => {
+          stream.on("data", (keys: string[]) => {
+            for (const key of keys) {
+              pipeline.del(key);
+              hasKeys = true;
+            }
+          });
+          stream.on("end", () => resolve());
+          stream.on("error", reject);
+        });
 
-  if (hasKeys) {
-    await pipeline.exec();
+        if (hasKeys) {
+          await pipeline.exec();
+        }
+      })(),
+      new Promise<void>((_, reject) => setTimeout(() => reject(new Error("Redis timeout")), 2000))
+    ]);
+  } catch (err: any) {
+    console.warn(`[Redis] cacheDelPattern timeout/error for ${pattern}:`, err.message);
   }
 }

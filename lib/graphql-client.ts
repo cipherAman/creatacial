@@ -74,7 +74,7 @@ export async function gql<T = unknown>(
       const json: GraphQLResponse<T> = await res.json();
 
       if (json.errors?.length) {
-        const msg = json.errors.map((e) => e.message).join(", ");
+        const msg = "GraphQL Error: " + JSON.stringify(json.errors);
         const error = new Error(msg);
 
         // Don't retry auth or validation errors — they won't resolve on retry

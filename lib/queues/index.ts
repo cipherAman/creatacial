@@ -58,8 +58,14 @@ export interface NotificationJobData {
 // ─── Helper: Add jobs with QStash ───────────────────────
 
 export async function enqueuePublish(data: PublishJobData, delayInMs?: number) {
+  const url = `${APP_URL}/api/webhooks/qstash?type=publish`;
+  if (APP_URL.includes("localhost")) {
+    console.log(`[QStash Bypass] Enqueueing publish locally (delay: ${delayInMs || 0}ms)`);
+    setTimeout(() => fetch(url, { method: "POST", body: JSON.stringify(data) }).catch(console.error), delayInMs || 0);
+    return { messageId: "local-mock-id" };
+  }
   return qstash.publishJSON({
-    url: `${APP_URL}/api/webhooks/qstash?type=publish`,
+    url,
     body: data,
     delay: delayInMs ? Math.floor(delayInMs / 1000) : 0,
     retries: 3,
@@ -67,16 +73,28 @@ export async function enqueuePublish(data: PublishJobData, delayInMs?: number) {
 }
 
 export async function enqueueAnalytics(data: AnalyticsJobData) {
+  const url = `${APP_URL}/api/webhooks/qstash?type=analytics`;
+  if (APP_URL.includes("localhost")) {
+    console.log(`[QStash Bypass] Enqueueing analytics locally`);
+    setTimeout(() => fetch(url, { method: "POST", body: JSON.stringify(data) }).catch(console.error), 0);
+    return { messageId: "local-mock-id" };
+  }
   return qstash.publishJSON({
-    url: `${APP_URL}/api/webhooks/qstash?type=analytics`,
+    url,
     body: data,
     retries: 2,
   });
 }
 
 export async function enqueueNotification(data: NotificationJobData) {
+  const url = `${APP_URL}/api/webhooks/qstash?type=notification`;
+  if (APP_URL.includes("localhost")) {
+    console.log(`[QStash Bypass] Enqueueing notification locally`);
+    setTimeout(() => fetch(url, { method: "POST", body: JSON.stringify(data) }).catch(console.error), 0);
+    return { messageId: "local-mock-id" };
+  }
   return qstash.publishJSON({
-    url: `${APP_URL}/api/webhooks/qstash?type=notification`,
+    url,
     body: data,
     retries: 3,
   });

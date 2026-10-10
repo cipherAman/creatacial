@@ -98,6 +98,40 @@ interface TimeSeriesPoint {
   value: number;
 }
 
+// ─── Demo Data ──────────────────────────────────────────
+
+const DEMO_STATS: DashboardStats = {
+  totalFollowers: 12450,
+  totalEngagement: 4.8,
+  totalReach: 45200,
+  totalImpressions: 89300,
+  followerGrowth: 12.5,
+  engagementGrowth: 2.1,
+  accountCount: 3,
+  postCount: 42,
+  scheduledCount: 5,
+};
+
+const DEMO_ACCOUNTS: SocialAccount[] = [
+  { id: 'demo1', platform: 'INSTAGRAM', username: 'creatacial.app', displayName: 'Creatacial', avatarUrl: '', isActive: true, postCount: 24 },
+  { id: 'demo2', platform: 'THREADS', username: 'creatacial', displayName: 'Creatacial', avatarUrl: '', isActive: true, postCount: 15 },
+  { id: 'demo3', platform: 'LINKEDIN', username: 'creatacial-inc', displayName: 'Creatacial Inc.', avatarUrl: '', isActive: true, postCount: 3 },
+];
+
+const DEMO_POSTS: Post[] = [
+  { id: 'p1', content: 'Excited to announce our new AI-powered analytics feature! 🚀 #Launch #AI #Analytics', status: 'PUBLISHED', scheduledAt: '', publishedAt: new Date().toISOString(), createdAt: new Date().toISOString(), platforms: [{ id: 'pp1', platform: 'LINKEDIN', username: 'creatacial-inc', status: 'PUBLISHED' }, { id: 'pp2', platform: 'THREADS', username: 'creatacial', status: 'PUBLISHED' }] },
+  { id: 'p2', content: 'Behind the scenes: how we built the new dashboard in 48 hours. 💻✨', status: 'SCHEDULED', scheduledAt: new Date(Date.now() + 86400000).toISOString(), publishedAt: '', createdAt: new Date().toISOString(), platforms: [{ id: 'pp3', platform: 'INSTAGRAM', username: 'creatacial.app', status: 'SCHEDULED' }] },
+];
+
+const DEMO_TIMESERIES: TimeSeriesPoint[] = [
+  { date: '2023-10-01', value: 11000 },
+  { date: '2023-10-05', value: 11200 },
+  { date: '2023-10-10', value: 11500 },
+  { date: '2023-10-15', value: 11900 },
+  { date: '2023-10-20', value: 12100 },
+  { date: '2023-10-25', value: 12450 },
+];
+
 // ─── Page ───────────────────────────────────────────────
 
 export default function DashboardPage() {
@@ -109,6 +143,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [fetchingTimeSeries, setFetchingTimeSeries] = useState(false);
   const [error, setError] = useState("");
+  const [isDemoMode, setIsDemoMode] = useState(false);
 
   // Fetch static dashboard data on mount
   useEffect(() => {
@@ -157,9 +192,17 @@ export default function DashboardPage() {
           }
         `);
 
-        setStats(data.dashboardStats);
-        setAccounts(data.socialAccounts);
-        setPosts(data.posts);
+        if (!data.socialAccounts || data.socialAccounts.length === 0) {
+          setStats(DEMO_STATS);
+          setAccounts(DEMO_ACCOUNTS);
+          setPosts(DEMO_POSTS);
+          setIsDemoMode(true);
+        } else {
+          setStats(data.dashboardStats);
+          setAccounts(data.socialAccounts);
+          setPosts(data.posts);
+          setIsDemoMode(false);
+        }
       } catch (err: any) {
         setError(err.message || "Failed to load dashboard data");
       } finally {
@@ -174,6 +217,14 @@ export default function DashboardPage() {
   useEffect(() => {
     async function fetchTimeSeries() {
       setFetchingTimeSeries(true);
+      if (isDemoMode) {
+        // Adjust demo timeseries based on days
+        const len = DEMO_TIMESERIES.length;
+        const slice = days === 7 ? DEMO_TIMESERIES.slice(len - 2) : DEMO_TIMESERIES;
+        setTimeSeries(slice);
+        setFetchingTimeSeries(false);
+        return;
+      }
       try {
         const data = await gql<{ followerTimeSeries: TimeSeriesPoint[] }>(`
           query GetTimeSeries($days: Int!) {
@@ -194,7 +245,7 @@ export default function DashboardPage() {
     setTimeout(() => {
       fetchTimeSeries();
     }, 0);
-  }, [days]);
+  }, [days, isDemoMode]);
 
   if (loading) {
     return (
@@ -234,6 +285,16 @@ export default function DashboardPage() {
         <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
           Welcome back! Here&apos;s your social performance overview.
         </p>
+
+        {isDemoMode && (
+          <div style={{ marginTop: 16, padding: "12px 16px", borderRadius: "var(--radius-md)", background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.2)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <SparklesIcon size={20} color="var(--primary-400)" />
+              <span style={{ fontSize: 14, color: "var(--text-primary)" }}>You are viewing demo data. Connect a social account to see your real metrics!</span>
+            </div>
+            <a href="/dashboard/accounts" className="btn btn-primary btn-sm" style={{ padding: "6px 12px", fontSize: 12 }}>Connect Account</a>
+          </div>
+        )}
       </div>
 
       {/* Quick Actions */}
