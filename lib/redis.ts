@@ -12,6 +12,7 @@ function createRedisClient(): Redis {
   const client = new Redis(process.env.REDIS_URL || "redis://localhost:6379", {
     maxRetriesPerRequest: null, // Required for BullMQ compatibility
     enableReadyCheck: false,
+    lazyConnect: true,          // Don't connect until the first command is sent (fixes build-time ENOTFOUND)
     retryStrategy: (times) => Math.min(times * 200, 5000),
   });
 
