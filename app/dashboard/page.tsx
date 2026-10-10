@@ -289,7 +289,9 @@ export default function DashboardPage() {
         {isDemoMode && (
           <div style={{ marginTop: 16, padding: "12px 16px", borderRadius: "var(--radius-md)", background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.2)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <SparklesIcon size={20} color="var(--primary-400)" />
+              <span style={{ color: "var(--primary-400)", display: "flex" }}>
+                <SparklesIcon size={20} />
+              </span>
               <span style={{ fontSize: 14, color: "var(--text-primary)" }}>You are viewing demo data. Connect a social account to see your real metrics!</span>
             </div>
             <a href="/dashboard/accounts" className="btn btn-primary btn-sm" style={{ padding: "6px 12px", fontSize: 12 }}>Connect Account</a>
