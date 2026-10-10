@@ -57,8 +57,23 @@ export async function cacheDel(key: string): Promise<void> {
 }
 
 export async function cacheDelPattern(pattern: string): Promise<void> {
-  const keys = await redis.keys(pattern);
-  if (keys.length > 0) {
-    await redis.del(...keys);
+  // Use SCAN instead of KEYS to avoid blocking the Redis event loop
+  const stream = redis.scanStream({ match: pattern, count: 100 });
+  const pipeline = redis.pipeline();
+  let hasKeys = false;
+
+  await new Promise<void>((resolve, reject) => {
+    stream.on("data", (keys: string[]) => {
+      for (const key of keys) {
+        pipeline.del(key);
+        hasKeys = true;
+      }
+    });
+    stream.on("end", () => resolve());
+    stream.on("error", reject);
+  });
+
+  if (hasKeys) {
+    await pipeline.exec();
   }
 }

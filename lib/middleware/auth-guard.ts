@@ -16,9 +16,17 @@ export interface AuthContext {
   sessionId: string;
 }
 
+// ─── Short-lived Session Cache ──────────────────────────
+// Deduplicates parallel auth lookups that occur when layout + page
+// components fire simultaneous GraphQL requests with the same token.
+// Without this, every navigation triggers 4 redundant DB roundtrips.
+const sessionCache = new Map<string, { auth: AuthContext; expiresAt: number }>();
+const SESSION_CACHE_TTL_MS = 5_000;
+
 /**
  * Validates a session token and returns the authenticated user context.
- * Used by GraphQL context builder and API route handlers.
+ * Uses a short-lived in-memory cache to avoid duplicate DB queries
+ * when multiple requests arrive with the same token within 5 seconds.
  */
 export async function authenticateRequest(
   token: string | null | undefined
@@ -33,6 +41,12 @@ export async function authenticateRequest(
   // Better Auth tokens in cookies/headers are formatted as "token.signature".
   // The database only stores the first (base token) part, so we split by "." and query using it.
   const databaseToken = cleanToken.split(".")[0];
+
+  // Check in-memory cache first (avoids duplicate DB hits from parallel requests)
+  const cached = sessionCache.get(databaseToken);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.auth;
+  }
 
   const session = await prisma.session.findUnique({
     where: { token: databaseToken },
@@ -58,10 +72,26 @@ export async function authenticateRequest(
     throw new AuthenticationError("Session expired");
   }
 
-  return {
+  const auth: AuthContext = {
     user: session.user,
     sessionId: session.id,
   };
+
+  // Cache the result to deduplicate parallel lookups
+  sessionCache.set(databaseToken, {
+    auth,
+    expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+  });
+
+  // Periodically prune expired entries to prevent unbounded growth
+  if (sessionCache.size > 100) {
+    const now = Date.now();
+    for (const [key, value] of sessionCache) {
+      if (value.expiresAt <= now) sessionCache.delete(key);
+    }
+  }
+
+  return auth;
 }
 
 /**
@@ -90,25 +120,19 @@ export function extractToken(request: Request): string | null {
 
   // Also check cookies
   const cookieHeader = request.headers.get("cookie");
-  console.log("[DEBUG] extractToken: cookieHeader =", cookieHeader);
   if (cookieHeader) {
     // Check better-auth session token first
     let match = cookieHeader.match(/better-auth\.session_token=([^;]+)/);
     if (match) {
-      const decoded = decodeURIComponent(match[1]);
-      console.log("[DEBUG] extractToken: matched better-auth.session_token =", decoded);
-      return decoded;
+      return decodeURIComponent(match[1]);
     }
 
     // Check custom session token (ensuring we don't accidentally match better-auth.session_token)
     match = cookieHeader.match(/(?:^|; )session_token=([^;]*)/);
     if (match && match[1]) {
-      const decoded = decodeURIComponent(match[1]);
-      console.log("[DEBUG] extractToken: matched custom session_token =", decoded);
-      return decoded;
+      return decodeURIComponent(match[1]);
     }
   }
 
-  console.log("[DEBUG] extractToken: no token found");
   return null;
 }
