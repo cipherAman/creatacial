@@ -1,15 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import { WorkerService } from "@/lib/services/worker.service";
-import type { PublishJobData, AnalyticsJobData, NotificationJobData } from "@/lib/queues";
+import { AppError, NotFoundError, ValidationError } from "@/lib/utils/errors";
+import type { JobType, PublishJobData, AnalyticsJobData, NotificationJobData } from "@/lib/queues";
+
+const VALID_JOB_TYPES = new Set<JobType>(["publish", "analytics", "notification"]);
+
+function nonRetryableResponse(message: string, status: number = 400) {
+  return NextResponse.json(
+    { error: message },
+    {
+      status,
+      headers: { "Upstash-NonRetryable-Error": "true" },
+    }
+  );
+}
 
 async function handler(req: NextRequest) {
-  const url = new URL(req.url);
-  const type = url.searchParams.get("type");
+  const type = req.nextUrl.searchParams.get("type") as JobType | null;
+  if (!type || !VALID_JOB_TYPES.has(type)) {
+    return nonRetryableResponse("Unknown job type", 400);
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return nonRetryableResponse("Invalid JSON payload", 400);
+  }
 
   try {
-    const body = await req.json();
-
     switch (type) {
       case "publish":
         await WorkerService.handlePublish(body as PublishJobData);
@@ -20,14 +40,19 @@ async function handler(req: NextRequest) {
       case "notification":
         await WorkerService.handleNotification(body as NotificationJobData);
         break;
-      default:
-        return NextResponse.json({ error: "Unknown job type" }, { status: 400 });
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error(`[QStash] Job failed (${type}):`, error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 }); // Status 500 tells QStash to retry
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error(`[QStash] Job failed (${type}):`, message);
+
+    if (error instanceof NotFoundError || error instanceof ValidationError) {
+      return nonRetryableResponse(message, error.statusCode);
+    }
+
+    const status = error instanceof AppError && error.statusCode >= 500 ? error.statusCode : 500;
+    return NextResponse.json({ error: message }, { status }); // 5xx tells QStash to retry
   }
 }
 

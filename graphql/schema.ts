@@ -13,7 +13,7 @@ import { BillingService } from "@/lib/services/billing.service";
 import { MediaService } from "@/lib/services/media.service";
 import { EmailService } from "@/lib/services/email.service";
 import { prisma } from "@/lib/prisma";
-import { enqueuePublish, enqueueAnalytics } from "@/lib/queues";
+import { enqueuePublishBatch, enqueueAnalytics } from "@/lib/queues";
 import { getProvider } from "@/lib/providers/index";
 import { requireAuth, type GqlContext } from "./context";
 import { LimitExceededError, AuthorizationError } from "@/lib/utils/errors";
@@ -600,34 +600,24 @@ export const schema = createSchema<GqlContext>({
           },
         }) as any;
 
-        // If publishing immediately, enqueue publish jobs
-        if (initialStatus === "PUBLISHED" || initialStatus === "QUEUED") {
-          for (const pp of post.platforms as any[]) {
-            await enqueuePublish({
+        // Enqueue publish jobs in a single batch (immediate or delayed for scheduled posts)
+        const shouldPublishNow = initialStatus === "PUBLISHED" || initialStatus === "QUEUED";
+        const isScheduled = initialStatus === "SCHEDULED" && Boolean(post.scheduledAt);
+        if ((shouldPublishNow || isScheduled) && post.platforms.length > 0) {
+          const delay =
+            isScheduled && post.scheduledAt
+              ? Math.max(0, post.scheduledAt.getTime() - Date.now())
+              : undefined;
+          await enqueuePublishBatch(
+            (post.platforms as any[]).map((pp) => ({
               postId: post.id,
               postPlatformId: pp.id,
               accountId: pp.accountId,
               content: post.content,
               mediaUrls: post.mediaIds,
-            });
-          }
-        }
-
-        // If scheduled, enqueue with delay
-        if (initialStatus === "SCHEDULED" && post.scheduledAt) {
-          const delay = Math.max(0, post.scheduledAt.getTime() - Date.now());
-          for (const pp of post.platforms as any[]) {
-            await enqueuePublish(
-              {
-                postId: post.id,
-                postPlatformId: pp.id,
-                accountId: pp.accountId,
-                content: post.content,
-                mediaUrls: post.mediaIds,
-              },
-              delay
-            );
-          }
+            })),
+            delay
+          );
         }
 
         return {
