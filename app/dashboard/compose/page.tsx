@@ -487,7 +487,7 @@ export default function ComposePage() {
           </div>
         </div>
       ) : (
-        <div className="compose-editor-grid compose-panel-grid" style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: 16 }}>
+        <div className="compose-editor-grid">
           {/* Editor */}
           <div className="card animate-fade-in-up stagger-1">
             {/* Platform selector */}
@@ -504,7 +504,7 @@ export default function ComposePage() {
                       );
                     }}
                     className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-secondary"}`}
-                    style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}
+                    style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, maxWidth: "100%", whiteSpace: "normal", textAlign: "left", height: "auto" }}
                   >
                     <span style={{ color: meta.color }}>{meta.icon}</span>
                     <span>{meta.name} ({acc.username})</span>
@@ -615,8 +615,10 @@ export default function ComposePage() {
                     <SparklesIcon size={14} /> AI Assistant Co-pilot
                   </div>
                   <button
+                    type="button"
+                    aria-label="Close AI assistant"
                     onClick={() => setShowAiHelper(false)}
-                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 12 }}
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 12, padding: 6 }}
                   >
                     ✕ Close
                   </button>
@@ -629,7 +631,7 @@ export default function ComposePage() {
                 )}
 
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <div style={{ flex: 1, minWidth: 200 }}>
+                  <div style={{ flex: "1 1 200px", minWidth: 0 }}>
                     <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>Prompt / Instruction</label>
                     <input
                       type="text"
@@ -641,7 +643,7 @@ export default function ComposePage() {
                       disabled={aiLoading}
                     />
                   </div>
-                  <div style={{ width: 140 }}>
+                  <div style={{ flex: "0 1 150px", minWidth: 120 }}>
                     <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>Tone</label>
                     <select
                       className="input dashed-zone"
@@ -660,7 +662,7 @@ export default function ComposePage() {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
                   <button
                     type="button"
                     onClick={handleAiSuggestHashtags}
@@ -712,8 +714,8 @@ export default function ComposePage() {
                   <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>YouTube Video Settings</span>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                  <div style={{ gridColumn: "span 2" }}>
+                <div className="youtube-meta-grid">
+                  <div style={{ gridColumn: "1 / -1" }}>
                     <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
                       Video Title <span style={{ color: "var(--error)" }}>*</span>
                     </label>
@@ -741,7 +743,7 @@ export default function ComposePage() {
                     />
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 }}>
                     <div>
                       <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
                         Privacy Status
@@ -927,37 +929,44 @@ export default function ComposePage() {
       )}
 
       {showMediaModal && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          width: "100vw",
-          height: "100vh",
-          background: "rgba(0,0,0,0.65)",
-          backdropFilter: "blur(6px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 9999,
-        }}>
-          <div className="card" style={{
-            width: "90%",
-            maxWidth: 600,
-            maxHeight: "80vh",
+        <div
+          onClick={() => setShowMediaModal(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            padding: 16,
+            background: "rgba(0,0,0,0.65)",
+            backdropFilter: "blur(6px)",
             display: "flex",
-            flexDirection: "column",
-            padding: 24,
-            overflow: "hidden",
-            boxShadow: "0 20px 25px -5px rgba(0,0,0,0.3), 0 10px 10px -5px rgba(0,0,0,0.3)",
-            background: "var(--bg-card)",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-lg)"
-          }}>
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="card"
+            style={{
+              width: "100%",
+              maxWidth: 600,
+              maxHeight: "85dvh",
+              display: "flex",
+              flexDirection: "column",
+              padding: "clamp(16px, 3vw, 24px)",
+              overflow: "hidden",
+              boxShadow: "var(--shadow-lg)",
+              background: "var(--bg-card)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-lg)",
+            }}
+          >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: "var(--text-primary)" }}>📁 Select from Media Library</h3>
               <button
+                type="button"
+                aria-label="Close media library modal"
                 onClick={() => setShowMediaModal(false)}
-                style={{ background: "none", border: "none", color: "var(--text-secondary)", cursor: "pointer", fontSize: 18 }}
+                style={{ background: "none", border: "none", color: "var(--text-secondary)", cursor: "pointer", fontSize: 18, padding: 6 }}
               >
                 ✕
               </button>
@@ -992,7 +1001,8 @@ export default function ComposePage() {
                 {libraryAssets.map((asset) => {
                   const isVideo = asset.type === "VIDEO" || asset.mimeType?.startsWith("video/");
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={asset.id}
                       onClick={() => {
                         setMediaUrls((prev) => [...prev, asset.url]);
@@ -1010,6 +1020,7 @@ export default function ComposePage() {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
+                        padding: 0,
                       }}
                     >
                       {asset.thumbnailUrl ? (
@@ -1034,7 +1045,7 @@ export default function ComposePage() {
                       }}>
                         {asset.fileName}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

@@ -173,15 +173,16 @@ export default function AccountsPage() {
       {toast && (
         <div
           className="animate-fade-in"
+          role="status"
           style={{
-            position: "fixed", bottom: 24, right: 24, zIndex: 9999,
+            position: "fixed", bottom: 20, right: 20, zIndex: 9999,
+            maxWidth: "calc(100vw - 40px)",
             display: "flex", alignItems: "center", gap: 10,
             padding: "12px 18px", borderRadius: "var(--radius-md)",
-            background: toast.type === "success" ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)",
-            border: `1px solid ${toast.type === "success" ? "rgba(34,197,94,0.35)" : "rgba(239,68,68,0.35)"}`,
-            color: toast.type === "success" ? "#22c55e" : "var(--error)",
+            background: toast.type === "success" ? "#f0fdf4" : "#fef2f2",
+            border: `1px solid ${toast.type === "success" ? "#bbf7d0" : "#fecaca"}`,
+            color: toast.type === "success" ? "#15803d" : "#b91c1c",
             fontSize: 14, fontWeight: 500, boxShadow: "var(--shadow-lg)",
-            backdropFilter: "blur(12px)",
           }}
         >
           {toast.type === "success" ? <CheckIcon size={16} /> : null}
@@ -198,17 +199,17 @@ export default function AccountsPage() {
             No accounts connected yet. Add one of the available platforms below.
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14 }}>
+          <div className="responsive-cards-grid">
             {accounts.map(acc => {
               const meta = ALL_PLATFORMS.find(p => p.key === acc.platform);
               return (
-                <div key={acc.id} className="glass-card" style={{ padding: 20, display: "flex", alignItems: "center", gap: 16 }}>
-                  <div style={{ width: 48, height: 48, borderRadius: 12, background: meta?.bg || "rgba(0,0,0,0.06)", display: "flex", alignItems: "center", justifyContent: "center", color: meta?.color || "#000" }}>
+                <div key={acc.id} className="glass-card" style={{ padding: 18, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: meta?.bg || "rgba(0,0,0,0.06)", display: "flex", alignItems: "center", justifyContent: "center", color: meta?.color || "#000", flexShrink: 0 }}>
                     {meta?.icon || <UsersIcon size={22} />}
                   </div>
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: "1 1 150px", minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 600 }}>{meta?.platform || acc.platform}</div>
-                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>@{acc.username}</div>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{acc.username}</div>
                     <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 7, flexWrap: "wrap" }}>
                       {acc.followers != null ? (
                         <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
@@ -263,13 +264,13 @@ export default function AccountsPage() {
             All available platforms are connected!
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14 }}>
+          <div className="responsive-cards-grid">
             {availableToConnect.map(p => (
-              <div key={p.key} className="glass-card" style={{ padding: 20, display: "flex", alignItems: "center", gap: 16 }}>
-                <div style={{ width: 48, height: 48, borderRadius: 12, background: p.bg, display: "flex", alignItems: "center", justifyContent: "center", color: p.color }}>
+              <div key={p.key} className="glass-card" style={{ padding: 18, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
+                <div style={{ width: 44, height: 44, borderRadius: 12, background: p.bg, display: "flex", alignItems: "center", justifyContent: "center", color: p.color, flexShrink: 0 }}>
                   {p.icon}
                 </div>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: "1 1 120px", minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 600 }}>{p.platform}</div>
                   <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Not connected</div>
                 </div>

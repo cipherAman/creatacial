@@ -39,7 +39,8 @@ export default function LandingPage() {
             <button
               type="button"
               className="lp-mobile-toggle"
-              aria-label="Toggle menu"
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             >
               <span />
@@ -72,25 +73,52 @@ export default function LandingPage() {
             )}
           </div>
         </div>
-
-        {/* Mobile overlay menu */}
-        <div className={`lp-mobile-menu ${mobileMenuOpen ? "lp-mobile-open" : ""}`}>
-          <Link href="#publish" onClick={() => setMobileMenuOpen(false)}>Publish</Link>
-          <Link href="#analyze" onClick={() => setMobileMenuOpen(false)}>Analyze</Link>
-          <Link href="#schedule" onClick={() => setMobileMenuOpen(false)}>Schedule</Link>
-          <Link href="/docs" onClick={() => setMobileMenuOpen(false)}>Docs</Link>
-          {isAuthenticated ? (
-            <Link href="/dashboard" className="lp-mobile-cta" onClick={() => setMobileMenuOpen(false)}>Dashboard</Link>
-          ) : (
-            <>
-              <Link href="/login" onClick={() => setMobileMenuOpen(false)}>Log in</Link>
-              <Link href="/register" className="lp-mobile-cta" onClick={() => setMobileMenuOpen(false)}>
-                Get started — it&apos;s free
-              </Link>
-            </>
-          )}
-        </div>
       </header>
+
+      {/* Mobile overlay menu (rendered outside .lp-nav so backdrop-filter never clips fixed positioning) */}
+      <div className={`lp-mobile-menu ${mobileMenuOpen ? "lp-mobile-open" : ""}`}>
+        <Link href="#publish" onClick={() => setMobileMenuOpen(false)}>Publish</Link>
+        <Link href="#analyze" onClick={() => setMobileMenuOpen(false)}>Analyze</Link>
+        <Link href="#schedule" onClick={() => setMobileMenuOpen(false)}>Schedule</Link>
+        <Link href="/docs" onClick={() => setMobileMenuOpen(false)}>Docs</Link>
+        {isAuthenticated ? (
+          <>
+            <Link href="/dashboard" className="lp-mobile-cta" onClick={() => setMobileMenuOpen(false)}>Dashboard</Link>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.removeItem("session_token");
+                localStorage.removeItem("cached_user_profile");
+                document.cookie = "session_token=; path=/; max-age=0; SameSite=Lax";
+                document.cookie = "better-auth.session_token=; path=/; max-age=0; SameSite=Lax";
+                setIsAuthenticated(false);
+                setMobileMenuOpen(false);
+                window.location.reload();
+              }}
+              style={{
+                marginTop: 8,
+                padding: 14,
+                border: "1px solid #e5e5e5",
+                background: "#fff",
+                color: "#dc2626",
+                borderRadius: 10,
+                fontSize: 15,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Sign out
+            </button>
+          </>
+        ) : (
+          <>
+            <Link href="/login" onClick={() => setMobileMenuOpen(false)}>Log in</Link>
+            <Link href="/register" className="lp-mobile-cta" onClick={() => setMobileMenuOpen(false)}>
+              Get started — it&apos;s free
+            </Link>
+          </>
+        )}
+      </div>
 
       {/* ── Hero ─────────────────────────────────────── */}
       <section className="lp-hero">
@@ -121,14 +149,14 @@ export default function LandingPage() {
           <div className="lp-preview-body">
             <div className="lp-preview-sidebar">
               {["Overview", "Analytics", "Compose", "Calendar", "Accounts"].map((tab) => (
-                <div 
-                  key={tab} 
+                <button
+                  type="button"
+                  key={tab}
                   className={`lp-ps-item ${previewTab === tab ? "lp-ps-active" : ""}`}
                   onClick={() => setPreviewTab(tab)}
-                  style={{ cursor: "pointer" }}
                 >
                   <span>{tab}</span>
-                </div>
+                </button>
               ))}
             </div>
             <div className="lp-preview-main">
@@ -332,10 +360,9 @@ export default function LandingPage() {
           </div>
           <div className="lp-footer-links">
             <Link href="#publish">Features</Link>
-            <Link href="/login">Pricing</Link>
+            <Link href="/register">Get Started</Link>
             <Link href="/docs">Docs</Link>
-            <span>Privacy</span>
-            <span>Terms</span>
+            <Link href="/docs#workspaces">Plans</Link>
           </div>
         </div>
       </footer>

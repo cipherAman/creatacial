@@ -246,27 +246,19 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <div className="settings-grid" style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 24 }}>
+      <div className="settings-grid">
         {/* Sidebar */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="settings-tabs">
           {TABS.map((item) => (
             <button
+              type="button"
               key={item}
               onClick={() => {
                 setActiveTab(item);
                 setError("");
                 setSuccess(false);
               }}
-              className={`sidebar-link ${activeTab === item ? "sidebar-link-active" : ""}`}
-              style={{
-                margin: 0,
-                fontSize: 13,
-                textAlign: "left",
-                padding: "10px 16px",
-                borderRadius: "var(--radius-md)",
-                cursor: "pointer",
-                border: "none",
-              }}
+              className={`settings-tab-btn ${activeTab === item ? "settings-tab-btn-active" : ""}`}
             >
               {item}
             </button>
@@ -274,7 +266,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Content */}
-        <div className="card animate-fade-in-up stagger-1" style={{ padding: 28 }}>
+        <div className="card animate-fade-in-up stagger-1" style={{ padding: "clamp(16px, 3vw, 28px)", minWidth: 0 }}>
           <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 24 }}>{activeTab} Settings</h3>
 
           {error && (
@@ -353,12 +345,12 @@ export default function SettingsPage() {
               </p>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 12, cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={notifWeekly}
                     onChange={(e) => setNotifWeekly(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: "var(--primary-500)" }}
+                    style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0, accentColor: "var(--primary-500)" }}
                   />
                   <div>
                     <span style={{ fontSize: 14, fontWeight: 500, display: "block" }}>Weekly Analytics Summary</span>
@@ -366,12 +358,12 @@ export default function SettingsPage() {
                   </div>
                 </label>
 
-                <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 12, cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={notifSecurity}
                     onChange={(e) => setNotifSecurity(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: "var(--primary-500)" }}
+                    style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0, accentColor: "var(--primary-500)" }}
                   />
                   <div>
                     <span style={{ fontSize: 14, fontWeight: 500, display: "block" }}>Security Alerts</span>
@@ -379,12 +371,12 @@ export default function SettingsPage() {
                   </div>
                 </label>
 
-                <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 12, cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={notifNewFeature}
                     onChange={(e) => setNotifNewFeature(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: "var(--primary-500)" }}
+                    style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0, accentColor: "var(--primary-500)" }}
                   />
                   <div>
                     <span style={{ fontSize: 14, fontWeight: 500, display: "block" }}>Product & Feature Updates</span>
@@ -392,12 +384,12 @@ export default function SettingsPage() {
                   </div>
                 </label>
 
-                <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 12, cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={notifNewComment}
                     onChange={(e) => setNotifNewComment(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: "var(--primary-500)" }}
+                    style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0, accentColor: "var(--primary-500)" }}
                   />
                   <div>
                     <span style={{ fontSize: 14, fontWeight: 500, display: "block" }}>New Comment Notifications</span>
@@ -405,12 +397,12 @@ export default function SettingsPage() {
                   </div>
                 </label>
 
-                <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 12, cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={notifCommentReplyAlerts}
                     onChange={(e) => setNotifCommentReplyAlerts(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: "var(--primary-500)" }}
+                    style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0, accentColor: "var(--primary-500)" }}
                   />
                   <div>
                     <span style={{ fontSize: 14, fontWeight: 500, display: "block" }}>AI Urgent Comment & Reply Alerts</span>
@@ -504,14 +496,14 @@ export default function SettingsPage() {
                     onChange={(e) => setInviteEmail(e.target.value)}
                   />
                 </div>
-                <div>
+                <div style={{ flex: "1 1 110px" }}>
                   <label className="input-label" htmlFor="invite-role">Role</label>
                   <select
                     id="invite-role"
                     className="input dashed-zone"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value)}
-                    style={{ width: 120, height: 42 }}
+                    style={{ width: "100%", height: 42 }}
                   >
                     <option value="MEMBER">Member</option>
                     <option value="ADMIN">Admin</option>
@@ -588,10 +580,10 @@ export default function SettingsPage() {
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     {apiKeys.map((key) => (
-                      <div key={key.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid var(--border)", padding: 14, borderRadius: "var(--radius-md)", background: "var(--bg-hover)" }}>
-                        <div>
+                      <div key={key.id} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, border: "1px solid var(--border)", padding: 14, borderRadius: "var(--radius-md)", background: "var(--bg-hover)" }}>
+                        <div style={{ minWidth: 0, flex: "1 1 180px" }}>
                           <div style={{ fontWeight: 500, fontSize: 13 }}>{key.name}</div>
-                          <code style={{ fontSize: 12, background: "var(--bg-surface)", border: "1px solid var(--border)", padding: "2px 6px", borderRadius: 4, display: "inline-block", marginTop: 4 }}>{key.key}</code>
+                          <code style={{ fontSize: 12, background: "var(--bg-surface)", border: "1px solid var(--border)", padding: "2px 6px", borderRadius: 4, display: "inline-block", marginTop: 4, maxWidth: "100%", overflowWrap: "anywhere" }}>{key.key}</code>
                           <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>Created on {key.createdAt}</div>
                         </div>
                         <button onClick={() => handleRevokeKey(key.id)} className="btn" style={{ background: "rgba(239,68,68,0.15)", color: "var(--error)", border: "none", fontSize: 12, padding: "6px 12px", cursor: "pointer", borderRadius: "var(--radius-md)" }}>

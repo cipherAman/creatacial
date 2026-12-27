@@ -52,18 +52,18 @@ export default function NotFound() {
           The page you&apos;re looking for doesn&apos;t exist or has been moved.
         </p>
 
-        <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
           <Link
             href="/dashboard"
             className="btn btn-primary"
-            style={{ fontSize: 14, padding: "12px 28px" }}
+            style={{ fontSize: 14, padding: "12px 24px" }}
           >
             Go to Dashboard
           </Link>
           <Link
             href="/"
             className="btn btn-ghost"
-            style={{ fontSize: 14, padding: "12px 28px" }}
+            style={{ fontSize: 14, padding: "12px 24px" }}
           >
             Go Home
           </Link>

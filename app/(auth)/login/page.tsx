@@ -217,6 +217,7 @@ export default function LoginPage() {
                 onClick={() => setShowPassword(!showPassword)}
                 className="auth-toggle-password"
                 title={showPassword ? "Hide password" : "Show password"}
+                aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
               </button>

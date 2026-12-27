@@ -26,8 +26,9 @@ export default function DashboardError({
       <div
         className="glass-card animate-fade-in"
         style={{
-          padding: "40px 48px",
+          padding: "clamp(24px, 5vw, 40px)",
           maxWidth: 480,
+          width: "100%",
           textAlign: "center",
           display: "flex",
           flexDirection: "column",
@@ -85,7 +86,7 @@ export default function DashboardError({
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
           <button
             onClick={reset}
             className="btn btn-primary"

@@ -416,9 +416,9 @@ export default function AnalyticsPage() {
               style={{
                 display: "flex", alignItems: "center", gap: 8, padding: "8px 16px",
                 borderRadius: "var(--radius-full)", border: "1px solid",
-                borderColor: selectedId === "__overview__" ? "var(--primary-400)" : "var(--border)",
-                background: selectedId === "__overview__" ? "rgba(var(--primary-rgb),0.1)" : "var(--bg-card)",
-                color: selectedId === "__overview__" ? "var(--primary-400)" : "var(--text-secondary)",
+                borderColor: selectedId === "__overview__" ? "var(--primary-500)" : "var(--border)",
+                background: selectedId === "__overview__" ? "rgba(var(--primary-rgb),0.08)" : "var(--bg-card)",
+                color: selectedId === "__overview__" ? "var(--text-primary)" : "var(--text-secondary)",
                 fontWeight: selectedId === "__overview__" ? 700 : 500, fontSize: 13,
                 cursor: "pointer", transition: "all 0.18s",
               }}
@@ -437,7 +437,7 @@ export default function AnalyticsPage() {
                     display: "flex", alignItems: "center", gap: 8, padding: "8px 16px",
                     borderRadius: "var(--radius-full)", border: "1px solid",
                     borderColor: isActive ? m?.color || "var(--border)" : "var(--border)",
-                    background: isActive ? `${m?.color || "var(--primary-400)"}16` : "var(--bg-card)",
+                    background: isActive ? `${m?.color || "#1a1a1a"}16` : "var(--bg-card)",
                     color: isActive ? m?.color || "var(--text-primary)" : "var(--text-secondary)",
                     fontWeight: isActive ? 700 : 500, fontSize: 13,
                     cursor: "pointer", transition: "all 0.18s",

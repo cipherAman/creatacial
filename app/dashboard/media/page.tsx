@@ -186,7 +186,7 @@ export default function MediaPage() {
         accept="image/*,video/*"
       />
 
-      <div className="animate-fade-in" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 }}>
+      <div className="animate-fade-in" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 28 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
             <ImageIcon size={24} /> Media Library
@@ -244,7 +244,7 @@ export default function MediaPage() {
           <p style={{ color: "var(--text-secondary)", fontSize: 14 }}>No media assets uploaded yet.</p>
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 14 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(155px, 100%), 1fr))", gap: 14 }}>
           {assets.map((item, i) => {
             const isVideo = item.type === "VIDEO" || item.mimeType.startsWith("video/");
             return (
@@ -281,6 +281,8 @@ export default function MediaPage() {
 
                   {/* Absolute delete button on hover overlay */}
                   <button
+                    type="button"
+                    aria-label={`Delete ${item.fileName}`}
                     onClick={(e) => handleDelete(item.id, e)}
                     style={{
                       position: "absolute",
@@ -334,72 +336,47 @@ export default function MediaPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: 24,
+            padding: 16,
             animation: "fadeIn 0.2s ease-out"
           }}
         >
           <div
             className="media-modal-grid"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "var(--bg-card)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-lg)",
-              maxWidth: 800,
-              width: "100%",
-              display: "grid",
-              gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 0.8fr)",
-              overflow: "hidden",
-              boxShadow: "var(--shadow-lg)",
-              maxHeight: "85vh"
-            }}
           >
             {/* Left side: Media Preview */}
-            <div style={{
-              background: "#000",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              minHeight: 300,
-              maxHeight: "85vh",
-              position: "relative"
-            }}>
+            <div className="media-modal-preview">
               {(selectedAsset.type === "VIDEO" || selectedAsset.mimeType.startsWith("video/")) ? (
                 <video
                   src={selectedAsset.url}
                   controls
                   autoPlay
-                  style={{ maxWidth: "100%", maxHeight: "80vh", objectFit: "contain" }}
+                  style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
                 />
               ) : (
                 <img
                   src={selectedAsset.url}
                   alt={selectedAsset.fileName}
-                  style={{ maxWidth: "100%", maxHeight: "80vh", objectFit: "contain" }}
+                  style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
                 />
               )}
             </div>
 
             {/* Right side: Information & Actions */}
-            <div style={{
-              padding: 24,
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              borderLeft: "1px solid var(--border)",
-              background: "var(--bg-surface)"
-            }}>
+            <div className="media-modal-info">
               <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 16 }}>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-all" }}>
                     {selectedAsset.fileName}
                   </h3>
                   <button
+                    type="button"
+                    aria-label="Close media preview"
                     onClick={() => {
                       setSelectedAsset(null);
                       setCopySuccess(false);
                     }}
-                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 18 }}
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 18, padding: 4, flexShrink: 0 }}
                   >
                     ✕
                   </button>

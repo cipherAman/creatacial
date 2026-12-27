@@ -31,6 +31,10 @@ export default function CalendarPage() {
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedDay, setSelectedDay] = useState<number>(() => {
+    const d = new Date().getDay();
+    return d === 0 ? 6 : d - 1;
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -69,14 +73,13 @@ export default function CalendarPage() {
 
   const getDayIndex = (dateStr: string) => {
     const date = new Date(dateStr);
-    const day = date.getDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
-    return day === 0 ? 6 : day - 1; // Map to Mon=0, Sun=6
+    const day = date.getDay();
+    return day === 0 ? 6 : day - 1;
   };
 
   const getHourBucket = (dateStr: string) => {
     const date = new Date(dateStr);
     const hr = date.getHours();
-    // Return closest hour in [8, 10, 12, 14, 16, 18]
     if (hr < 9) return 8;
     if (hr < 11) return 10;
     if (hr < 13) return 12;
@@ -93,9 +96,14 @@ export default function CalendarPage() {
     );
   }
 
+  const todayIdx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+  const mobileDayPosts = posts
+    .filter((p) => getDayIndex(p.scheduledAt) === selectedDay)
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+
   return (
     <div>
-      <div className="animate-fade-in" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 }}>
+      <div className="animate-fade-in" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 28 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
             <CalendarIcon size={24} /> Content Calendar
@@ -104,6 +112,9 @@ export default function CalendarPage() {
             Visual overview of your scheduled content.
           </p>
         </div>
+        <Link href="/dashboard/compose" className="btn btn-primary btn-sm">
+          + Schedule Post
+        </Link>
       </div>
 
       {error && (
@@ -112,30 +123,106 @@ export default function CalendarPage() {
         </div>
       )}
 
-      {/* Calendar grid */}
-      <div className="card animate-fade-in-up stagger-1" style={{ overflow: "auto" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "60px repeat(7, 1fr)", minWidth: 800 }}>
+      {/* Mobile Day Switcher + Agenda View */}
+      <div className="calendar-mobile-agenda animate-fade-in-up stagger-1">
+        <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 10, marginBottom: 12 }}>
+          {days.map((day, i) => {
+            const count = posts.filter((p) => getDayIndex(p.scheduledAt) === i).length;
+            const isSelected = selectedDay === i;
+            return (
+              <button
+                type="button"
+                key={day}
+                onClick={() => setSelectedDay(i)}
+                className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-secondary"}`}
+                style={{ flexShrink: 0, padding: "8px 12px", fontSize: 12 }}
+              >
+                <span>{day}</span>
+                {count > 0 && (
+                  <span style={{
+                    fontSize: 10,
+                    padding: "1px 6px",
+                    borderRadius: 999,
+                    background: isSelected ? "rgba(255,255,255,0.2)" : "var(--bg-hover)",
+                  }}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="card" style={{ padding: 16 }}>
+          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>
+            {days[selectedDay]} Schedule ({mobileDayPosts.length})
+          </h3>
+          {mobileDayPosts.length === 0 ? (
+            <div style={{ padding: 24, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
+              No posts scheduled for {days[selectedDay]}.
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {mobileDayPosts.map((post) => {
+                const platform = post.platforms[0]?.platform || "THREADS";
+                const color = platformColors[platform] || "var(--primary-500)";
+                const formattedTime = new Date(post.scheduledAt).toLocaleString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                });
+                return (
+                  <Link
+                    key={post.id}
+                    href={`/dashboard/compose?edit=${post.id}`}
+                    className="glass-card"
+                    style={{
+                      display: "block",
+                      textDecoration: "none",
+                      color: "inherit",
+                      padding: 12,
+                      borderLeft: `3px solid ${color}`,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{post.content}</div>
+                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                      {platform} · {formattedTime}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop Weekly Grid */}
+      <div className="card animate-fade-in-up stagger-1 calendar-desktop-grid" style={{ overflowX: "auto", padding: 0 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "64px repeat(7, minmax(110px, 1fr))", minWidth: 834 }}>
           {/* Header */}
-          <div style={{ padding: "12px 8px", borderBottom: "1px dashed var(--border-strong)" }} />
+          <div style={{ padding: "12px 8px", borderBottom: "1px dashed var(--border-strong)", position: "sticky", left: 0, background: "var(--bg-card)", zIndex: 2 }} />
           {days.map((day, i) => (
             <div key={day} style={{
               padding: "12px", textAlign: "center",
               borderBottom: "1px dashed var(--border-strong)",
               borderLeft: "1px dashed var(--border-strong)",
               fontSize: 13, fontWeight: 600,
-              color: i === (new Date().getDay() === 0 ? 6 : new Date().getDay() - 1) ? "var(--primary-400)" : "var(--text-secondary)",
+              color: i === todayIdx ? "var(--text-primary)" : "var(--text-secondary)",
+              background: i === todayIdx ? "var(--bg-hover)" : "transparent",
             }}>
               {day}
             </div>
           ))}
 
-          {/* Time slots (showing key hours) */}
+          {/* Time slots */}
           {[8, 10, 12, 14, 16, 18].map(hour => (
             <div key={`row-${hour}`} style={{ display: "contents" }}>
               <div style={{
                 padding: "20px 8px", fontSize: 11, color: "var(--text-muted)",
                 borderBottom: "1px dashed var(--border-strong)",
                 fontFamily: "var(--font-mono)",
+                position: "sticky", left: 0, background: "var(--bg-card)", zIndex: 2,
               }}>
                 {hours[hour]}
               </div>
@@ -149,6 +236,7 @@ export default function CalendarPage() {
                     borderBottom: "1px dashed var(--border-strong)",
                     borderLeft: "1px dashed var(--border-strong)",
                     minHeight: 80,
+                    minWidth: 0,
                   }}>
                     {dayPosts.map((post) => {
                       const platform = post.platforms[0]?.platform || "THREADS";

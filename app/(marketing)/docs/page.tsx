@@ -9,6 +9,7 @@ export default function DocsPage() {
   const [activeSection, setActiveSection] = useState("getting-started");
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,6 +65,7 @@ export default function DocsPage() {
 
   const scrollToSection = (id: string) => {
     setActiveSection(id);
+    setIsSidebarOpen(false);
     const element = document.getElementById(id);
     if (element) {
       const y = element.getBoundingClientRect().top + window.scrollY - 80;
@@ -72,19 +74,32 @@ export default function DocsPage() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg-base)", color: "var(--text-primary)", fontFamily: "var(--font-sans)" }}>
+    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", background: "var(--bg-base)", color: "var(--text-primary)", fontFamily: "var(--font-sans)" }}>
       
       {/* Top Navbar */}
       <header style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(255,255,255,0.92)", backdropFilter: "blur(16px)", borderBottom: "1px solid var(--border)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 60, padding: "0 24px", maxWidth: 1440, margin: "0 auto" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
-            <Link href="/" style={{ display: "flex", alignItems: "center", gap: 4, fontWeight: 700, fontSize: 22, color: "var(--text-primary)", textDecoration: "none", letterSpacing: "-0.02em" }}>
-              <Logo size={32} />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 60, padding: "8px 16px", maxWidth: 1440, margin: "0 auto", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <button
+              type="button"
+              className="docs-sidebar-toggle btn btn-ghost btn-icon"
+              onClick={() => setIsSidebarOpen((open) => !open)}
+              aria-label={isSidebarOpen ? "Close documentation menu" : "Open documentation menu"}
+              aria-expanded={isSidebarOpen}
+            >
+              <span aria-hidden="true" className="hamburger-lines">
+                <span />
+                <span />
+                <span />
+              </span>
+            </button>
+            <Link href="/" style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: "clamp(16px, 3vw, 22px)", color: "var(--text-primary)", textDecoration: "none", letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>
+              <Logo size={28} />
               Creatacial Docs
             </Link>
           </div>
           
-          <div ref={searchRef} style={{ flex: 1, maxWidth: 400, margin: "0 32px" }} className="md-block">
+          <div ref={searchRef} style={{ flex: 1, maxWidth: 380, margin: "0 16px" }} className="md-block">
             <div style={{ position: "relative" }}>
               <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", pointerEvents: "none" }}>
                 <SearchIcon size={14} />
@@ -147,26 +162,35 @@ export default function DocsPage() {
             </div>
           </div>
           
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
             <Link href="/dashboard" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>Dashboard</Link>
-            <Link href="/register" style={{ fontSize: 13, background: "var(--text-primary)", color: "var(--bg-base)", padding: "6px 12px", borderRadius: "var(--radius-md)", fontWeight: 500, textDecoration: "none" }}>Sign up</Link>
+            <Link href="/register" style={{ fontSize: 13, background: "var(--text-primary)", color: "var(--bg-base)", padding: "6px 12px", borderRadius: "var(--radius-md)", fontWeight: 500, textDecoration: "none", whiteSpace: "nowrap" }}>Sign up</Link>
           </div>
         </div>
       </header>
 
       {/* Main Container */}
-      <div style={{ display: "flex", flex: 1, maxWidth: 1440, margin: "0 auto", width: "100%" }}>
-        
+      <div style={{ display: "flex", flex: 1, maxWidth: 1440, margin: "0 auto", width: "100%", position: "relative" }}>
+        {isSidebarOpen && (
+          <button
+            type="button"
+            className="docs-sidebar-backdrop"
+            aria-label="Close documentation menu"
+            onClick={() => setIsSidebarOpen(false)}
+          />
+        )}
+
         {/* Left Sidebar */}
-        <aside className="md-block" style={{ width: 280, flexShrink: 0, padding: "32px 24px", borderRight: "1px solid var(--border)", position: "sticky", top: 60, height: "calc(100vh - 60px)", overflowY: "auto" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 40 }}>
+        <aside className={`docs-sidebar ${isSidebarOpen ? "docs-sidebar-open" : ""}`}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
             {sidebarCategories.map((category) => (
               <div key={category.title}>
-                <h4 style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-primary)", marginBottom: 16 }}>{category.title}</h4>
-                <ul style={{ display: "flex", flexDirection: "column", gap: 12, listStyle: "none", padding: 0, margin: 0 }}>
+                <h4 style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-primary)", marginBottom: 14 }}>{category.title}</h4>
+                <ul style={{ display: "flex", flexDirection: "column", gap: 10, listStyle: "none", padding: 0, margin: 0 }}>
                   {category.links.map((link) => (
                     <li key={link.id}>
                       <button
+                        type="button"
                         onClick={() => scrollToSection(link.id)}
                         style={{
                           background: "none",
@@ -174,8 +198,8 @@ export default function DocsPage() {
                           padding: 0,
                           textAlign: "left",
                           fontSize: 14,
-                          color: activeSection === link.id ? "var(--primary-400)" : "var(--text-secondary)",
-                          fontWeight: activeSection === link.id ? 500 : 400,
+                          color: activeSection === link.id ? "var(--text-primary)" : "var(--text-secondary)",
+                          fontWeight: activeSection === link.id ? 600 : 400,
                           cursor: "pointer",
                           transition: "color 0.2s",
                         }}
@@ -191,7 +215,7 @@ export default function DocsPage() {
         </aside>
 
         {/* Content Area */}
-        <main style={{ flex: 1, padding: "48px 48px 120px", maxWidth: 900, minWidth: 0 }}>
+        <main className="docs-main">
           
           <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 32, textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>
             The Complete Creatacial Manual (v2.4)
@@ -231,32 +255,34 @@ export default function DocsPage() {
             </p>
 
             <h3 style={{ fontSize: 18, fontWeight: 600, marginTop: 32, marginBottom: 12 }}>Defining Roles</h3>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, textAlign: "left", marginBottom: 24 }}>
-              <thead>
-                <tr style={{ borderBottom: "2px solid var(--sidebar-border)" }}>
-                  <th style={{ padding: "12px 8px", fontWeight: 600 }}>Role</th>
-                  <th style={{ padding: "12px 8px", fontWeight: 600 }}>Capabilities</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
-                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>Owner</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Absolute control. Can delete workspaces, manage billing, and transfer ownership.</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
-                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>Admin</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Can invite/remove members, connect/disconnect social profiles, and publish without approval.</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
-                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>Editor</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Can draft posts, schedule content, and view analytics. Cannot connect new social accounts.</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
-                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>Contributor</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Can only draft posts. All content must go through the Approval Workflow before scheduling.</td>
-                </tr>
-              </tbody>
-            </table>
+            <div style={{ overflowX: "auto", marginBottom: 24 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, textAlign: "left", minWidth: 420 }}>
+                <thead>
+                  <tr style={{ borderBottom: "2px solid var(--sidebar-border)" }}>
+                    <th style={{ padding: "12px 8px", fontWeight: 600 }}>Role</th>
+                    <th style={{ padding: "12px 8px", fontWeight: 600 }}>Capabilities</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
+                    <td style={{ padding: "12px 8px", fontWeight: 600 }}>Owner</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Absolute control. Can delete workspaces, manage billing, and transfer ownership.</td>
+                  </tr>
+                  <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
+                    <td style={{ padding: "12px 8px", fontWeight: 600 }}>Admin</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Can invite/remove members, connect/disconnect social profiles, and publish without approval.</td>
+                  </tr>
+                  <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
+                    <td style={{ padding: "12px 8px", fontWeight: 600 }}>Editor</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Can draft posts, schedule content, and view analytics. Cannot connect new social accounts.</td>
+                  </tr>
+                  <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
+                    <td style={{ padding: "12px 8px", fontWeight: 600 }}>Contributor</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Can only draft posts. All content must go through the Approval Workflow before scheduling.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <hr style={{ border: 0, borderTop: "1px solid var(--sidebar-border)", margin: "48px 0" }} />
@@ -268,13 +294,13 @@ export default function DocsPage() {
             </p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-              <div style={{ background: "rgba(255,255,255,0.02)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--sidebar-border)" }}>
+              <div style={{ background: "var(--bg-hover)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--border)" }}>
                 <h4 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>Instagram Deep Dive</h4>
                 <p style={{ fontSize: 15, color: "var(--text-secondary)", lineHeight: 1.7, margin: 0 }}>
                   Standard personal Instagram accounts do not have API access for automated publishing. You <strong>must</strong> convert your account to a Professional or Creator account via the Instagram mobile app. Furthermore, Meta requires that this Professional account be explicitly linked to a Facebook Page that you administer. If you encounter the "Page not found" error during OAuth, verify this link in your Facebook Business Manager.
                 </p>
               </div>
-              <div style={{ background: "rgba(255,255,255,0.02)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--sidebar-border)" }}>
+              <div style={{ background: "var(--bg-hover)", padding: 24, borderRadius: "var(--radius-lg)", border: "1px solid var(--border)" }}>
                 <h4 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>Threads Rate Limits</h4>
                 <p style={{ fontSize: 15, color: "var(--text-secondary)", lineHeight: 1.7, margin: 0 }}>
                   Creatacial utilizes the Threads API. Threads accounts are limited to 250 posts per 24-hour period. If you schedule more than 250 posts across a single day, the 251st post will fail with a `429 Too Many Requests` error.
@@ -350,7 +376,7 @@ export default function DocsPage() {
             </p>
             <p style={{ fontSize: 16, color: "var(--text-secondary)", lineHeight: 1.8, marginBottom: 24 }}>
               <strong>Example Persona definition:</strong><br />
-              <code style={{ display: "block", padding: 16, background: "rgba(255,255,255,0.05)", borderRadius: 8, marginTop: 12, lineHeight: 1.5, fontFamily: "var(--font-mono)", fontSize: 13 }}>
+              <code style={{ display: "block", padding: 16, background: "var(--bg-hover)", border: "1px solid var(--border)", borderRadius: 8, marginTop: 12, lineHeight: 1.5, fontFamily: "var(--font-mono)", fontSize: 13 }}>
                 You are a highly technical CTO. Your tone is dry, analytical, and authoritative. Never use emojis. Use short, punchy sentences. Always cite statistics if possible. Focus heavily on ROI and infrastructure optimization.
               </code>
             </p>
@@ -366,9 +392,9 @@ export default function DocsPage() {
             
             <h3 style={{ fontSize: 18, fontWeight: 600, marginTop: 32, marginBottom: 16 }}>Create a Post</h3>
             <div style={{ background: "#0a0a0a", color: "#f4f4f5", borderRadius: "var(--radius-lg)", border: "1px solid var(--border)", overflow: "hidden" }}>
-              <div style={{ padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.12)", display: "flex", gap: 12, alignItems: "center" }}>
+              <div style={{ padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.12)", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                 <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 6px", background: "rgba(16, 185, 129, 0.15)", color: "#10b981", borderRadius: 4 }}>POST</span>
-                <span style={{ fontSize: 14, fontFamily: "var(--font-mono)", color: "#e4e4e7" }}>https://api.creatacial.com/v1/posts</span>
+                <span style={{ fontSize: 13, fontFamily: "var(--font-mono)", color: "#e4e4e7", wordBreak: "break-all" }}>https://api.creatacial.com/v1/posts</span>
               </div>
               <pre style={{ margin: 0, padding: 20, fontSize: 13, color: "#e5e5e5", overflowX: "auto" }}>
 <code>{`{
@@ -404,32 +430,34 @@ export default function DocsPage() {
               Uploading incorrect media formats is the #1 cause of publishing failures. Our servers attempt to transcode media automatically, but adhering to these hard limits guarantees instant processing.
             </p>
             
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, textAlign: "left", marginBottom: 24 }}>
-              <thead>
-                <tr style={{ borderBottom: "2px solid var(--sidebar-border)" }}>
-                  <th style={{ padding: "12px 8px", fontWeight: 600 }}>Platform</th>
-                  <th style={{ padding: "12px 8px", fontWeight: 600 }}>Images</th>
-                  <th style={{ padding: "12px 8px", fontWeight: 600 }}>Videos</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
-                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>Threads</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Up to 10 images per post. JPG/PNG. Max 8MB each.</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>1 video per post. MP4/MOV. Max 5 minutes.</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
-                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>LinkedIn</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Up to 9 images per post. Max 5MB each.</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>1 video per post. MP4. Max 200MB. Max 10 minutes.</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
-                  <td style={{ padding: "12px 8px", fontWeight: 600 }}>Instagram</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Must be EXACTLY 1:1, 4:5, or 16:9 aspect ratio. Max 8MB.</td>
-                  <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Reels must be 9:16 aspect ratio. Max 1GB. Max 60 seconds.</td>
-                </tr>
-              </tbody>
-            </table>
+            <div style={{ overflowX: "auto", marginBottom: 24 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, textAlign: "left", minWidth: 480 }}>
+                <thead>
+                  <tr style={{ borderBottom: "2px solid var(--sidebar-border)" }}>
+                    <th style={{ padding: "12px 8px", fontWeight: 600 }}>Platform</th>
+                    <th style={{ padding: "12px 8px", fontWeight: 600 }}>Images</th>
+                    <th style={{ padding: "12px 8px", fontWeight: 600 }}>Videos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
+                    <td style={{ padding: "12px 8px", fontWeight: 600 }}>Threads</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Up to 10 images per post. JPG/PNG. Max 8MB each.</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>1 video per post. MP4/MOV. Max 5 minutes.</td>
+                  </tr>
+                  <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
+                    <td style={{ padding: "12px 8px", fontWeight: 600 }}>LinkedIn</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Up to 9 images per post. Max 5MB each.</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>1 video per post. MP4. Max 200MB. Max 10 minutes.</td>
+                  </tr>
+                  <tr style={{ borderBottom: "1px solid var(--sidebar-border)" }}>
+                    <td style={{ padding: "12px 8px", fontWeight: 600 }}>Instagram</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Must be EXACTLY 1:1, 4:5, or 16:9 aspect ratio. Max 8MB.</td>
+                    <td style={{ padding: "12px 8px", color: "var(--text-secondary)", lineHeight: 1.6 }}>Reels must be 9:16 aspect ratio. Max 1GB. Max 60 seconds.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <hr style={{ border: 0, borderTop: "1px solid var(--sidebar-border)", margin: "48px 0" }} />

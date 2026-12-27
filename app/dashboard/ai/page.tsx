@@ -234,7 +234,7 @@ export default function AiPage() {
   };
 
   return (
-    <div className="ai-shell" style={{ height: "calc(100vh - 128px)" }}>
+    <div className="ai-shell">
       {isChatListOpen && <button type="button" className="ai-sidebar-backdrop" aria-label="Close chat history" onClick={() => setIsChatListOpen(false)} />}
 
       {/* Sidebar - Chat List */}
@@ -292,13 +292,16 @@ export default function AiPage() {
                 <button
                   type="button"
                   onClick={(e) => handleDeleteChat(c.id, e)}
+                  aria-label={`Delete chat ${c.title}`}
                   style={{
                     background: "none",
                     border: "none",
                     cursor: "pointer",
                     color: "var(--text-muted)",
-                    opacity: 0.6,
-                    padding: 4,
+                    opacity: 0.7,
+                    padding: 8,
+                    minWidth: 30,
+                    minHeight: 30,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -320,23 +323,19 @@ export default function AiPage() {
       {/* Main chat area */}
       <div className="ai-main" style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", minWidth: 0, minHeight: 0 }}>
         <div className="animate-fade-in ai-header" style={{ marginBottom: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minWidth: 0, width: "100%" }}>
+            <h1 style={{ fontSize: 24, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
+              <SparklesIcon size={24} /> AI Assistant
+            </h1>
             <button
               type="button"
-              className="mobile-menu-button ai-chat-toggle btn btn-ghost btn-icon"
+              className="mobile-menu-button ai-chat-toggle btn btn-secondary btn-sm"
               onClick={() => setIsChatListOpen((open) => !open)}
               aria-label={isChatListOpen ? "Hide chat history" : "Show chat history"}
               aria-expanded={isChatListOpen}
             >
-              <span aria-hidden="true" className="hamburger-lines">
-                <span />
-                <span />
-                <span />
-              </span>
+              History
             </button>
-            <h1 style={{ fontSize: 24, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
-              <SparklesIcon size={24} /> AI Assistant
-            </h1>
           </div>
           <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
             Your creative co-pilot for social media content.
@@ -476,6 +475,7 @@ function MarkdownRenderer({ content }: { content: string }) {
           <pre
             style={{
               background: "var(--bg-card)",
+              color: "var(--text-primary)",
               border: "1px solid var(--border)",
               borderRadius: 6,
               padding: 12,

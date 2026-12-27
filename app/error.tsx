@@ -30,8 +30,9 @@ export default function RootError({
       <div
         className="card"
         style={{
-          padding: "44px 48px",
+          padding: "clamp(24px, 5vw, 44px)",
           maxWidth: 500,
+          width: "100%",
           textAlign: "center",
           boxShadow: "var(--shadow-lg)",
         }}
@@ -78,7 +79,7 @@ export default function RootError({
           An unexpected error occurred. Please try again or return home.
         </p>
 
-        <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
           <button onClick={reset} className="btn btn-primary">
             Try Again
           </button>

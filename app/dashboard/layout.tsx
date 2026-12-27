@@ -235,7 +235,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             backgroundPosition: "center",
             backgroundImage: user?.avatarUrl ? `url(${user.avatarUrl})` : "none",
           }}>
-            {!user?.avatarUrl && <Logo size={18} style={{ color: "#fff", marginLeft: 0, marginRight: 0 }} />}
+            {!user?.avatarUrl && <Logo size={18} style={{ color: user ? "#fff" : "var(--text-primary)", marginLeft: 0, marginRight: 0 }} />}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -289,10 +289,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   top: "calc(100% + 8px)",
                   left: 0,
                   right: 0,
+                  minWidth: "min(280px, calc(100vw - 32px))",
                   background: "var(--bg-surface)",
                   border: "1px solid var(--border)",
                   borderRadius: "var(--radius-md)",
-                  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
+                  boxShadow: "var(--shadow-lg)",
                   zIndex: 100,
                   maxHeight: 300,
                   overflowY: "auto",
@@ -334,7 +335,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
 
           <div className="topbar-actions" style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <Link href="/dashboard/inbox" className="btn btn-ghost btn-icon" style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+            <Link href="/dashboard/inbox" aria-label="Notifications" className="btn btn-ghost btn-icon" style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
               <BellIcon size={18} />
               {unreadNotifications > 0 && (
                 <span style={{
@@ -345,7 +346,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               )}
             </Link>
 
-            <Link href="/dashboard/compose" className="btn btn-primary btn-sm dashboard-compose-button" style={{ marginLeft: 8 }}>
+            <Link href="/dashboard/compose" aria-label="Compose new post" className="btn btn-primary btn-sm dashboard-compose-button" style={{ marginLeft: 8 }}>
               <PlusIcon size={14} />
               <span>Compose</span>
             </Link>

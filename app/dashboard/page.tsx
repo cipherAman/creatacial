@@ -43,7 +43,7 @@ function SparklineChart({ data, color = "var(--primary-400)" }: { data: number[]
   const fillPoints = `0,${h} ${points} ${w},${h}`;
 
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: "block" }}>
+    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: "block", maxWidth: "100%" }}>
       <defs>
         <linearGradient id={`grad-${color.replace(/[^a-z0-9]/g, "")}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.3" />
@@ -308,12 +308,12 @@ export default function DashboardPage() {
         </p>
 
         {isDemoMode && (
-          <div style={{ marginTop: 16, padding: "12px 16px", borderRadius: "var(--radius-md)", background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.2)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <span style={{ color: "var(--primary-400)", display: "flex" }}>
+          <div style={{ marginTop: 16, padding: "12px 16px", borderRadius: "var(--radius-md)", background: "rgba(99,102,241,0.08)", border: "1px solid rgba(99,102,241,0.22)", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: "1 1 220px" }}>
+              <span style={{ color: "var(--primary-400)", display: "flex", flexShrink: 0 }}>
                 <SparklesIcon size={20} />
               </span>
-              <span style={{ fontSize: 14, color: "var(--text-primary)" }}>You are viewing demo data. Connect a social account to see your real metrics!</span>
+              <span style={{ fontSize: 13, color: "var(--text-primary)" }}>You are viewing demo data. Connect a social account to see your real metrics!</span>
             </div>
             <Link href="/dashboard/accounts" className="btn btn-primary btn-sm" style={{ padding: "6px 12px", fontSize: 12 }}>Connect Account</Link>
           </div>
@@ -341,8 +341,8 @@ export default function DashboardPage() {
               <span style={{ fontSize: 13, color: "var(--text-secondary)", fontWeight: 450 }}>{stat.label}</span>
               <span style={{ color: "var(--text-muted)", opacity: 0.5 }}>{stat.icon}</span>
             </div>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-              <span className="font-mono-stat" style={{ fontSize: 26, fontWeight: 700, color: "var(--text-primary)" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "6px 10px" }}>
+              <span className="font-mono-stat" style={{ fontSize: "clamp(20px, 4vw, 26px)", fontWeight: 700, color: "var(--text-primary)" }}>
                 {stat.value}
               </span>
               <span className="badge" style={{
@@ -444,9 +444,9 @@ export default function DashboardPage() {
                     }}>
                       {meta.icon}
                     </div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 13, fontWeight: 500 }}>{meta.name}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-muted)" }}>@{acc.username}</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{meta.name}</div>
+                      <div style={{ fontSize: 11, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{acc.username}</div>
                     </div>
                     <div style={{ textAlign: "right" }}>
                       <div className="font-mono-stat" style={{ fontSize: 13, fontWeight: 600 }}>{acc.postCount}</div>
@@ -467,7 +467,7 @@ export default function DashboardPage() {
           <Link href="/dashboard/compose" className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>View All</Link>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: 16 }}>
           {posts.length === 0 ? (
             <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: 32, color: "var(--text-muted)", fontSize: 13, background: "var(--bg-surface)", borderRadius: "var(--radius-md)", border: "1px dashed var(--border)" }}>
               No posts found. Create your first post!

@@ -212,6 +212,7 @@ export default function RegisterPage() {
               onClick={() => setShowPassword(!showPassword)}
               className="auth-toggle-password"
               title={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
             </button>
@@ -253,7 +254,7 @@ export default function RegisterPage() {
 
         <p className="auth-terms">
           By creating an account, you agree to our{" "}
-          <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.
+          <Link href="/docs">Terms of Service</Link> and <Link href="/docs">Privacy Policy</Link>.
         </p>
       </form>
 

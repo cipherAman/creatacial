@@ -406,18 +406,18 @@ export default function InboxPage() {
                   🔔
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "2px 8px", marginBottom: 2 }}>
                     <span style={{ fontSize: 13, fontWeight: n.read ? 450 : 600, color: "var(--text-primary)" }}>{n.title}</span>
-                    <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{formatDate(n.createdAt)}</span>
+                    <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>{formatDate(n.createdAt)}</span>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 4 }}>
                     <span className="badge" style={{
                       fontSize: 9,
                       padding: "1px 6px",
                       background: n.read ? "var(--bg-input)" : "rgba(99,102,241,0.1)",
                       color: n.read ? "var(--text-muted)" : "var(--primary-400)",
                     }}>{n.type}</span>
-                    <span style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)", wordBreak: "break-word" }}>
                       {n.body || "No details provided."}
                     </span>
                   </div>
@@ -433,7 +433,7 @@ export default function InboxPage() {
 
       {/* Tab: Social Inbox */}
       {activeTab === "comments" && (
-        <div className="inbox-shell" style={{ display: "grid", gridTemplateColumns: "320px minmax(0, 1fr)", gap: 16, minHeight: 480, width: "100%" }}>
+        <div className="inbox-shell" style={{ minHeight: 460, width: "100%" }}>
           {/* Comments List */}
           <div
             className={`card inbox-list ${selectedCommentId ? "inbox-mobile-hide" : ""}`}
@@ -488,7 +488,7 @@ export default function InboxPage() {
             style={{ display: "flex", flexDirection: "column", padding: 0, overflow: "hidden", minWidth: 0 }}
           >
             {selectedComment ? (
-              <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 112px)", minHeight: 0 }} className="inbox-detail-container">
+              <div className="inbox-detail-container">
                 {/* WhatsApp-style Header */}
                 <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)", background: "var(--bg-elevated)" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
@@ -584,7 +584,7 @@ export default function InboxPage() {
                   <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6 }}>
                     <span style={{ color: "var(--violet-500)", display: "flex", alignItems: "center" }}><SparklesIcon size={12} /></span> AI Suggested Replies:
                   </span>
-                  <div className="inbox-ai-suggestions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <div className="inbox-ai-suggestions">
                     {getSuggestedReplies(selectedComment).map((suggestion, idx) => (
                       <button
                         key={idx}
@@ -646,6 +646,7 @@ export default function InboxPage() {
                     onChange={(e) => setReplyText(e.target.value)}
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       height: 40,
                       padding: "0 14px",
                       background: "var(--bg-input)",
