@@ -1,6 +1,5 @@
 // ─── Base Social Provider ───────────────────────────────
 // Abstract interface that ALL social platform providers must implement.
-// One interface for all platforms — makes adding new providers trivial.
 
 export interface SocialPost {
   content: string;
@@ -59,10 +58,18 @@ export interface OAuthConfig {
   redirectUri: string;
 }
 
-/**
- * Abstract base class for all social media providers.
- * Implement this interface to add support for a new platform.
- */
+export function safeExpiresAt(expiresIn: unknown, fallbackSeconds?: number): Date | undefined {
+  const seconds =
+    typeof expiresIn === "number" && Number.isFinite(expiresIn) && expiresIn > 0
+      ? expiresIn
+      : fallbackSeconds;
+  return seconds ? new Date(Date.now() + seconds * 1000) : undefined;
+}
+
+export function isVideoMediaUrl(url: string): boolean {
+  return /\.(mp4|mov|webm|mkv|m4v)(\?.*)?$/i.test(url) || url.includes("/video/");
+}
+
 export abstract class BaseSocialProvider {
   abstract readonly platform: string;
 
@@ -85,13 +92,11 @@ export abstract class BaseSocialProvider {
   abstract refreshToken(refreshToken: string): Promise<TokenRefreshResult>;
 
   /** Get OAuth authorization URL */
-  abstract getAuthUrl(state: string): string;
+  abstract getAuthUrl(state: string, redirectUri?: string): string;
 
   /** Exchange OAuth code for tokens */
-  abstract exchangeCode(code: string): Promise<TokenRefreshResult & { profile: ProfileData }>;
-
-  /** Set redirect URI dynamically */
-  setRedirectUri(uri: string) {
-    (this as any).redirectUri = uri;
-  }
+  abstract exchangeCode(
+    code: string,
+    redirectUri?: string
+  ): Promise<TokenRefreshResult & { profile: ProfileData }>;
 }

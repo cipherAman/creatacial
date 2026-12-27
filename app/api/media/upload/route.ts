@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MediaService } from "@/lib/services/media.service";
 import { authenticateRequest, extractToken } from "@/lib/middleware/auth-guard";
+import { AppError } from "@/lib/utils/errors";
 
 export async function POST(request: NextRequest) {
   const token = extractToken(request);
@@ -21,14 +22,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No file provided or invalid file format" }, { status: 400 });
     }
 
-    // Call media service upload
     const result = await MediaService.upload(auth.user.id, file);
     return NextResponse.json(result);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Upload API] Failed to upload file:", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to upload file to storage" },
-      { status: error.status || 500 }
-    );
+    const status = error instanceof AppError ? error.statusCode : 500;
+    const message =
+      error instanceof AppError
+        ? error.message
+        : process.env.NODE_ENV === "development" && error instanceof Error
+          ? error.message
+          : "Failed to upload file to storage";
+    return NextResponse.json({ error: message }, { status });
   }
 }

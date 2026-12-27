@@ -9,23 +9,28 @@ import type { Role } from "@/generated/prisma/client";
 export class WorkspaceService {
   static async create(userId: string, name: string) {
     const validName = validateString(name, "name", { min: 2, max: 50 });
-    let slug = generateSlug(validName);
+    const baseSlug = generateSlug(validName) || `workspace-${Date.now().toString(36)}`;
+    let slug = baseSlug;
 
-    let existing = await prisma.workspace.findUnique({ where: { slug } });
-    if (existing) {
+    const existingSlugs = await prisma.workspace.findMany({
+      where: { slug: { startsWith: baseSlug.slice(0, 40) } },
+      select: { slug: true },
+    });
+    if (existingSlugs.length > 0) {
+      const taken = new Set(existingSlugs.map((w) => w.slug));
       let suffix = 1;
-      let uniqueSlug = slug;
-      while (existing) {
+      while (taken.has(slug)) {
         const suffixStr = `-${suffix}`;
-        uniqueSlug = slug.slice(0, 48 - suffixStr.length) + suffixStr;
-        existing = await prisma.workspace.findUnique({ where: { slug: uniqueSlug } });
+        slug = baseSlug.slice(0, 48 - suffixStr.length) + suffixStr;
         suffix++;
       }
-      slug = uniqueSlug;
     }
 
     return prisma.$transaction(async (tx) => {
-      const workspace = await tx.workspace.create({ data: { name: validName, slug } });
+      const workspace = await tx.workspace.create({
+        data: { name: validName, slug },
+        include: { _count: { select: { members: true } } },
+      });
       await tx.workspaceMember.create({
         data: { workspaceId: workspace.id, userId, role: "OWNER" },
       });
@@ -36,11 +41,11 @@ export class WorkspaceService {
   static async getOrCreateDefaultWorkspace(userId: string): Promise<string> {
     const member = await prisma.workspaceMember.findFirst({
       where: { userId },
+      orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
       select: { workspaceId: true },
     });
     if (member) return member.workspaceId;
 
-    // Create a default workspace for the user
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
     const workspaceName = `${user?.name || "Personal"}'s Workspace`;
     const ws = await this.create(userId, workspaceName);
@@ -50,6 +55,7 @@ export class WorkspaceService {
   static async getUserWorkspaces(userId: string) {
     return prisma.workspaceMember.findMany({
       where: { userId },
+      orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
       include: {
         workspace: {
           include: { _count: { select: { members: true } } },
@@ -59,7 +65,10 @@ export class WorkspaceService {
   }
 
   static async addMember(workspaceId: string, inviterId: string, userId: string, role: Role = "MEMBER") {
-    await this._requireRole(workspaceId, inviterId, ["OWNER", "ADMIN"]);
+    const inviter = await this._requireRole(workspaceId, inviterId, ["OWNER", "ADMIN"]);
+    if (role === "OWNER" && inviter.role !== "OWNER") {
+      throw new AuthorizationError("Only workspace owners can assign the OWNER role");
+    }
 
     const existing = await prisma.workspaceMember.findUnique({
       where: { workspaceId_userId: { workspaceId, userId } },
@@ -69,6 +78,13 @@ export class WorkspaceService {
     return prisma.workspaceMember.create({
       data: { workspaceId, userId, role },
     });
+  }
+
+  static async assertCanManageMembers(workspaceId: string, userId: string, targetRole?: Role) {
+    const actor = await this._requireRole(workspaceId, userId, ["OWNER", "ADMIN"]);
+    if (targetRole === "OWNER" && actor.role !== "OWNER") {
+      throw new AuthorizationError("Only workspace owners can assign the OWNER role");
+    }
   }
 
   static async removeMember(workspaceId: string, removerId: string, userId: string) {
@@ -91,5 +107,6 @@ export class WorkspaceService {
     if (!member || !roles.includes(member.role)) {
       throw new AuthorizationError("Insufficient workspace permissions");
     }
+    return member;
   }
 }

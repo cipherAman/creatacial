@@ -1,15 +1,34 @@
 // ─── Cryptographic Utilities ────────────────────────────
 // Token encryption, password hashing, and secure random generation
 
-import { createCipheriv, createDecipheriv, randomBytes, scrypt } from "crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scrypt, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 
 const scryptAsync = promisify(scrypt);
 
-const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "creatacial-default-key-change-in-production!!";
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 16;
 const SALT_LENGTH = 32;
+const DEV_FALLBACK_KEY = "creatacial-default-key-change-in-production!!";
+
+let cachedSecret: string | undefined;
+let cachedKeyPromise: Promise<Buffer> | null = null;
+let warnedFallback = false;
+
+function getEncryptionSecret(): string {
+  const envKey = process.env.ENCRYPTION_KEY;
+  if (envKey) return envKey;
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("ENCRYPTION_KEY environment variable is required in production");
+  }
+
+  if (!warnedFallback) {
+    warnedFallback = true;
+    console.warn("[Crypto] ENCRYPTION_KEY is not set; using insecure development fallback key.");
+  }
+  return DEV_FALLBACK_KEY;
+}
 
 // ─── Password Hashing (scrypt) ──────────────────────────
 
@@ -30,19 +49,24 @@ export async function verifyPassword(
   const storedKey = Buffer.from(keyHex, "hex");
   const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
 
-  // Constant-time comparison
   if (derivedKey.length !== storedKey.length) return false;
-  let result = 0;
-  for (let i = 0; i < derivedKey.length; i++) {
-    result |= derivedKey[i]! ^ storedKey[i]!;
-  }
-  return result === 0;
+  return timingSafeEqual(derivedKey, storedKey);
 }
 
 // ─── Token Encryption (AES-256-GCM) ────────────────────
 
 async function getEncryptionKey(): Promise<Buffer> {
-  return (await scryptAsync(ENCRYPTION_KEY, "creatacial-salt", 32)) as Buffer;
+  const secret = getEncryptionSecret();
+  if (!cachedKeyPromise || cachedSecret !== secret) {
+    cachedSecret = secret;
+    cachedKeyPromise = (scryptAsync(secret, "creatacial-salt", 32) as Promise<Buffer>).catch(
+      (err) => {
+        cachedKeyPromise = null;
+        throw err;
+      }
+    );
+  }
+  return cachedKeyPromise;
 }
 
 export async function encrypt(plaintext: string): Promise<string> {

@@ -68,9 +68,9 @@ export const metadata: Metadata = {
       "Grow your audience, not your workload. Plan, publish, and measure across every social channel with AI-powered tools built for modern creators.",
     images: [
       {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
+        url: "/icon-512.png",
+        width: 512,
+        height: 512,
         alt: "Creatacial — Social Media Management Dashboard",
         type: "image/png",
       },
@@ -83,7 +83,7 @@ export const metadata: Metadata = {
     title: "Creatacial — AI-Powered Social Media Management",
     description:
       "Grow your audience, not your workload. AI-powered scheduling, analytics, and content creation for creators and brands.",
-    images: ["/og-image.png"],
+    images: ["/icon-512.png"],
     creator: "@creatacial",
   },
 
@@ -128,12 +128,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("h-full antialiased dark", "font-sans", geist.variable)} suppressHydrationWarning>
+    <html lang="en" className={cn("h-full antialiased", geist.variable)} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-
         {/* ── Structured Data (JSON-LD) ──────────────── */}
         <script
           type="application/ld+json"

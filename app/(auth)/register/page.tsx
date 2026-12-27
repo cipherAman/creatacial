@@ -18,13 +18,23 @@ export default function RegisterPage() {
     let token = localStorage.getItem("session_token");
     if (!token) {
       const match = document.cookie.match(/(?:^|; )better-auth\.session_token=([^;]*)/);
-      if (match) {
-        token = decodeURIComponent(match[1] || "");
-        localStorage.setItem("session_token", token);
+      if (match?.[1]) {
+        try {
+          token = decodeURIComponent(match[1]);
+        } catch {
+          token = match[1];
+        }
+        if (token) localStorage.setItem("session_token", token);
       }
     }
     if (token) {
       window.location.href = "/dashboard";
+      return;
+    }
+    const emailParam = new URLSearchParams(window.location.search).get("email");
+    if (emailParam) {
+      const id = requestAnimationFrame(() => setEmail(emailParam));
+      return () => cancelAnimationFrame(id);
     }
   }, []);
 
@@ -78,7 +88,7 @@ export default function RegisterPage() {
       }
 
       localStorage.setItem("session_token", data.data.register.token);
-      document.cookie = `session_token=${data.data.register.token}; path=/; max-age=${30 * 24 * 60 * 60}`;
+      document.cookie = `session_token=${encodeURIComponent(data.data.register.token)}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
       window.location.href = "/dashboard";
     } catch (err: any) {
       setError(err?.message || "Something went wrong. Please try again.");

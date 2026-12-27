@@ -10,10 +10,12 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const tokenExists = !!localStorage.getItem("session_token");
-      setTimeout(() => setIsAuthenticated(tokenExists), 0);
-    }
+    const tokenExists =
+      Boolean(localStorage.getItem("session_token")) ||
+      document.cookie.includes("better-auth.session_token=") ||
+      document.cookie.includes("session_token=");
+    const id = requestAnimationFrame(() => setIsAuthenticated(tokenExists));
+    return () => cancelAnimationFrame(id);
   }, []);
 
   return (
@@ -51,7 +53,9 @@ export default function LandingPage() {
                 <button
                   onClick={() => {
                     localStorage.removeItem("session_token");
-                    document.cookie = "session_token=; path=/; max-age=0";
+                    localStorage.removeItem("cached_user_profile");
+                    document.cookie = "session_token=; path=/; max-age=0; SameSite=Lax";
+                    document.cookie = "better-auth.session_token=; path=/; max-age=0; SameSite=Lax";
                     setIsAuthenticated(false);
                     window.location.reload();
                   }}

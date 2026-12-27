@@ -1,6 +1,7 @@
 // ─── Rate Limiter ───────────────────────────────────────
 // Redis-backed sliding window rate limiter
 
+import { randomUUID } from "crypto";
 import { redis } from "@/lib/redis";
 import { RateLimitError } from "@/lib/utils/errors";
 
@@ -22,24 +23,28 @@ export async function checkRateLimit(
   const key = `rl:${identifier}`;
   const now = Date.now();
   const windowStart = now - config.windowMs;
+  const member = `${now}:${randomUUID()}`;
 
-  // Use Redis pipeline for atomic sliding window
   const pipeline = redis.multi();
-  pipeline.zremrangebyscore(key, 0, windowStart); // Remove expired entries
-  pipeline.zcard(key);                             // Count current entries
-  pipeline.zadd(key, now, `${now}:${Math.random()}`); // Add this request
-  pipeline.pexpire(key, config.windowMs);          // Set TTL
+  pipeline.zremrangebyscore(key, 0, windowStart);
+  pipeline.zcard(key);
+  pipeline.zadd(key, now, member);
+  pipeline.pexpire(key, config.windowMs);
 
   const results = await pipeline.exec();
-  const currentCount = (results?.[1]?.[1] as number) ?? 0;
+  const zcardTuple = results?.[1];
+  if (zcardTuple?.[0]) {
+    throw zcardTuple[0];
+  }
+  const currentCount = (zcardTuple?.[1] as number) ?? 0;
 
   const allowed = currentCount < config.maxRequests;
   const remaining = Math.max(0, config.maxRequests - currentCount - 1);
   const resetAt = now + config.windowMs;
 
   if (!allowed) {
-    // Remove the entry we just added since we're rejecting
-    await redis.zremrangebyscore(key, now, now);
+    // Remove only this request's unique member so concurrent same-ms entries stay intact
+    await redis.zrem(key, member);
   }
 
   return { allowed, remaining, resetAt };

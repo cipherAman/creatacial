@@ -21,6 +21,7 @@ import {
   ValidationError,
 } from "@/lib/utils/errors";
 import { AuditService } from "@/lib/services/audit.service";
+import { invalidateSessionCache } from "@/lib/middleware/auth-guard";
 
 // ─── Types ──────────────────────────────────────────────
 
@@ -41,6 +42,8 @@ export interface AuthResult {
     email: string;
     name: string | null;
     avatarUrl: string | null;
+    emailVerified: boolean;
+    createdAt: Date;
   };
   session: {
     token: string;
@@ -62,7 +65,6 @@ export class AuthService {
     const password = validatePassword(input.password);
     const name = validateString(input.name, "name", { min: 2, max: 100 });
 
-    // Check for existing user
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       throw new ConflictError("An account with this email already exists");
@@ -70,11 +72,17 @@ export class AuthService {
 
     const passwordHash = await hashPassword(password);
 
-    // Create user + initial session in a transaction
     const result = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: { email, name, passwordHash },
-        select: { id: true, email: true, name: true, avatarUrl: true },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          avatarUrl: true,
+          emailVerified: true,
+          createdAt: true,
+        },
       });
 
       const token = generateToken();
@@ -95,7 +103,6 @@ export class AuthService {
       return { user, session: { token: session.token, expiresAt } };
     });
 
-    // Audit log (non-blocking)
     AuditService.log({
       userId: result.user.id,
       action: "CREATE",
@@ -128,6 +135,8 @@ export class AuthService {
         email: true,
         name: true,
         avatarUrl: true,
+        emailVerified: true,
+        createdAt: true,
         passwordHash: true,
       },
     });
@@ -141,18 +150,24 @@ export class AuthService {
       throw new AuthenticationError("Invalid email or password");
     }
 
-    // Enforce max sessions
-    const sessionCount = await prisma.session.count({
-      where: { userId: user.id },
+    const now = new Date();
+    // Prune expired sessions and enforce active session cap
+    await prisma.session.deleteMany({
+      where: { userId: user.id, expiresAt: { lt: now } },
     });
-    if (sessionCount >= AUTH.MAX_SESSIONS_PER_USER) {
-      // Remove oldest session
+
+    const activeCount = await prisma.session.count({
+      where: { userId: user.id, expiresAt: { gte: now } },
+    });
+    if (activeCount >= AUTH.MAX_SESSIONS_PER_USER) {
       const oldest = await prisma.session.findFirst({
         where: { userId: user.id },
         orderBy: { createdAt: "asc" },
+        select: { id: true },
       });
       if (oldest) {
-        await prisma.session.delete({ where: { id: oldest.id } });
+        await prisma.session.deleteMany({ where: { id: oldest.id } });
+        invalidateSessionCache({ sessionId: oldest.id });
       }
     }
 
@@ -171,7 +186,6 @@ export class AuthService {
       },
     });
 
-    // Audit log (non-blocking)
     AuditService.log({
       userId: user.id,
       action: "LOGIN",
@@ -192,6 +206,7 @@ export class AuthService {
     await prisma.session.deleteMany({
       where: { id: sessionId, userId },
     });
+    invalidateSessionCache({ sessionId });
 
     AuditService.log({
       userId,
@@ -206,6 +221,7 @@ export class AuthService {
    */
   static async logoutAll(userId: string): Promise<void> {
     await prisma.session.deleteMany({ where: { userId } });
+    invalidateSessionCache({ userId });
   }
 
   /**
@@ -250,6 +266,8 @@ export class AuthService {
         email: true,
         name: true,
         avatarUrl: true,
+        emailVerified: true,
+        createdAt: true,
       },
     });
   }
@@ -263,7 +281,7 @@ export class AuthService {
   ): Promise<boolean> {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, passwordHash: true }
+      select: { id: true, passwordHash: true },
     });
 
     if (!user || !user.passwordHash) {
@@ -280,10 +298,10 @@ export class AuthService {
 
     await prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: newHash }
+      data: { passwordHash: newHash },
     });
+    invalidateSessionCache({ userId });
 
-    // Audit log (non-blocking)
     AuditService.log({
       userId,
       action: "UPDATE",

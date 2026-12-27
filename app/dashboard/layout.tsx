@@ -37,17 +37,7 @@ interface UserProfile {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("cached_user_profile");
-        return cached ? JSON.parse(cached) : null;
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  });
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -65,6 +55,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function loadUser() {
       let token = localStorage.getItem("session_token");
       if (!token) {
@@ -86,8 +78,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
 
       try {
-        const data = await gql<{ me: UserProfile; unreadNotificationCount: number }>(`
-          query GetDashboardUser {
+        const cached = localStorage.getItem("cached_user_profile");
+        if (cached) {
+          setUser(JSON.parse(cached));
+        }
+      } catch {
+        // ignore invalid cached profile
+      }
+
+      try {
+        const data = await gql<{ me: UserProfile; unreadNotificationCount: number }>(
+          `query GetDashboardUser {
             me {
               id
               name
@@ -95,12 +96,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               avatarUrl
             }
             unreadNotificationCount
-          }
-        `);
-        setUser(data.me);
-        localStorage.setItem("cached_user_profile", JSON.stringify(data.me));
-        setUnreadNotifications(data.unreadNotificationCount);
-      } catch (err) {
+          }`,
+          undefined,
+          { signal: controller.signal }
+        );
+        if (!controller.signal.aborted) {
+          setUser(data.me);
+          localStorage.setItem("cached_user_profile", JSON.stringify(data.me));
+          setUnreadNotifications(data.unreadNotificationCount);
+        }
+      } catch (err: any) {
+        if (err?.name === "AbortError") return;
         console.error("Failed to load user session info", err);
         localStorage.removeItem("session_token");
         localStorage.removeItem("cached_user_profile");
@@ -109,7 +115,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         window.location.href = "/login";
       }
     }
-    loadUser();
+    void loadUser();
+    return () => controller.abort();
   }, []);
 
   const handleLogout = async () => {
@@ -124,6 +131,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       console.error("Error calling logout mutation", err);
     } finally {
       localStorage.removeItem("session_token");
+      localStorage.removeItem("cached_user_profile");
       document.cookie = "session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
       document.cookie = "better-auth.session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
       window.location.href = "/login";
@@ -344,7 +352,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <main style={{ flex: 1, padding: 24, position: "relative", zIndex: 1, display: "flex", flexDirection: "column" }}>
+        <main className="dashboard-main" style={{ display: "flex", flexDirection: "column" }}>
           {user ? children : (
             <div style={{
               flex: 1,
@@ -376,7 +384,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   opacity="0.25"
                 />
                 <path
-                  d="M12 2C6.47715 2 2 6.47715 2 12C2 14.726 1.09072 17.2393 12 22"
+                  d="M12 2C6.47715 2 2 6.47715 2 12"
                   stroke="currentColor"
                   strokeWidth="3"
                   strokeLinecap="round"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import {
   ChartIcon, TrendingUpIcon, EyeIcon, HeartIcon,
   ArrowUpIcon, ArrowDownIcon, ThreadsIcon, InstagramIcon,
@@ -80,52 +80,65 @@ function StatCard({ label, value, change, up, icon }: {
 
 // ─── Account Panel ───────────────────────────────────────
 
-function AccountPanel({ account, accentColor, gradient }: {
-  account: SocialAccount; accentColor: string; gradient: string;
+function AccountPanel({ account, accentColor }: {
+  account: SocialAccount; accentColor: string;
 }) {
   const [analytics, setAnalytics] = useState<AccountAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [range, setRange] = useState<7 | 14 | 30>(30);
 
-  const load = useCallback(async (days: number) => {
-    setLoading(true);
-    try {
-      const data = await gql<{ accountAnalytics: AccountAnalytics | null }>(`
-        query GetAccountAnalytics($accountId: String!, $days: Int) {
-          accountAnalytics(accountId: $accountId, days: $days) {
-            accountId followers following totalPosts
-            engagement reach impressions clicks shares
-            followerGrowth engagementGrowth reachGrowth impressionsGrowth postCount
-            timeSeries { date value }
-            recentPosts { id content publishedAt likes comments shares reach impressions }
-          }
-        }
-      `, { accountId: account.id, days });
-      setAnalytics(data.accountAnalytics);
-    } catch {
-      setAnalytics(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [account.id]);
+  useEffect(() => {
+    const controller = new AbortController();
 
-  useEffect(() => { load(range); }, [load, range]);
+    async function fetchAccountStats() {
+      try {
+        const data = await gql<{ accountAnalytics: AccountAnalytics | null }>(`
+          query GetAccountAnalytics($accountId: String!, $days: Int) {
+            accountAnalytics(accountId: $accountId, days: $days) {
+              accountId followers following totalPosts
+              engagement reach impressions clicks shares
+              followerGrowth engagementGrowth reachGrowth impressionsGrowth postCount
+              timeSeries { date value }
+              recentPosts { id content publishedAt likes comments shares reach impressions }
+            }
+          }
+        `, { accountId: account.id, days: range }, { signal: controller.signal });
+        if (!controller.signal.aborted) {
+          setAnalytics(data.accountAnalytics);
+          setLoadError("");
+        }
+      } catch (err: any) {
+        if (err?.name !== "AbortError" && !controller.signal.aborted) {
+          setAnalytics(null);
+          setLoadError(err?.message || "Failed to load account analytics");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void fetchAccountStats();
+    return () => controller.abort();
+  }, [account.id, range]);
+
+  const handleRangeChange = (nextRange: 7 | 14 | 30) => {
+    if (nextRange !== range) {
+      setLoading(true);
+      setRange(nextRange);
+    }
+  };
 
   const fmt = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n);
 
-  let chartData = analytics?.timeSeries && analytics.timeSeries.length > 0
+  let chartData = analytics?.timeSeries
     ? analytics.timeSeries.map(pt => ({
         ...pt,
         date: new Date(pt.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
       }))
-    : [
-        { date: "Jul 1", value: 1200 },
-        { date: "Jul 2", value: 1250 },
-        { date: "Jul 3", value: 1220 },
-        { date: "Jul 4", value: 1310 },
-        { date: "Jul 5", value: 1400 },
-        { date: "Jul 6", value: 1380 },
-      ];
+    : [];
 
   if (analytics?.timeSeries?.length === 1) {
     const prevDate = new Date(analytics.timeSeries[0].date);
@@ -136,11 +149,20 @@ function AccountPanel({ account, accentColor, gradient }: {
     ];
   }
 
+  const postEngagement = analytics?.recentPosts?.reduce(
+    (acc, p) => ({
+      likes: acc.likes + p.likes,
+      comments: acc.comments + p.comments,
+      shares: acc.shares + p.shares,
+    }),
+    { likes: 0, comments: 0, shares: 0 }
+  );
+
   const engagementBar = analytics ? [
-    { label: "Likes",    value: Math.round(analytics.engagement * 0.6) },
-    { label: "Comments", value: Math.round(analytics.engagement * 0.2) },
-    { label: "Shares",  value: analytics.shares },
-    { label: "Clicks",  value: analytics.clicks },
+    { label: "Likes", value: postEngagement?.likes ?? 0 },
+    { label: "Comments", value: postEngagement?.comments ?? 0 },
+    { label: "Shares", value: (postEngagement?.shares || 0) + analytics.shares },
+    { label: "Clicks", value: analytics.clicks },
   ] : [];
 
   const kpis = analytics ? [
@@ -157,7 +179,7 @@ function AccountPanel({ account, accentColor, gradient }: {
         {([7, 14, 30] as const).map(d => (
           <button
             key={d}
-            onClick={() => setRange(d)}
+            onClick={() => handleRangeChange(d)}
             className="btn btn-ghost btn-sm"
             style={{
               fontSize: 12, fontWeight: range === d ? 700 : 500,
@@ -175,6 +197,10 @@ function AccountPanel({ account, accentColor, gradient }: {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 340, color: "var(--text-muted)", fontSize: 14 }}>
           Loading analytics…
         </div>
+      ) : loadError ? (
+        <div className="glass-card" style={{ padding: 40, textAlign: "center", color: "var(--error)", fontSize: 14 }}>
+          {loadError}
+        </div>
       ) : !analytics ? (
         <div className="glass-card" style={{ padding: 40, textAlign: "center", color: "var(--text-muted)", fontSize: 14 }}>
           No analytics data yet. Sync your account to collect data.
@@ -189,28 +215,34 @@ function AccountPanel({ account, accentColor, gradient }: {
           </div>
 
           {/* Charts row */}
-          <div className="animate-fade-in-up stagger-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 16 }}>
+          <div className="animate-fade-in-up stagger-2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14, marginBottom: 16 }}>
             {/* Follower growth chart */}
             <div className="card">
               <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 18, color: "var(--text-secondary)" }}>Follower Growth</div>
               <div style={{ height: 200 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 4, right: 6, left: -22, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id={`grad_${account.id}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={accentColor} stopOpacity={0.28} />
-                        <stop offset="95%" stopColor={accentColor} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="date" stroke="var(--text-tertiary)" fontSize={10} tickLine={false} axisLine={false} dy={8} />
-                    <YAxis stroke="var(--text-tertiary)" fontSize={10} tickLine={false} axisLine={false} />
-                    <Tooltip
-                      contentStyle={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", fontSize: 11, color: "var(--text-primary)" }}
-                    />
-                    <Area type="monotone" dataKey="value" stroke={accentColor} strokeWidth={2.5} fill={`url(#grad_${account.id})`} fillOpacity={1} />
-                  </AreaChart>
-                </ResponsiveContainer>
+                {chartData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={chartData} margin={{ top: 4, right: 6, left: -22, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id={`grad_${account.id}`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={accentColor} stopOpacity={0.28} />
+                          <stop offset="95%" stopColor={accentColor} stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="date" stroke="var(--text-tertiary)" fontSize={10} tickLine={false} axisLine={false} dy={8} />
+                      <YAxis stroke="var(--text-tertiary)" fontSize={10} tickLine={false} axisLine={false} />
+                      <Tooltip
+                        contentStyle={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", fontSize: 11, color: "var(--text-primary)" }}
+                      />
+                      <Area type="monotone" dataKey="value" stroke={accentColor} strokeWidth={2.5} fill={`url(#grad_${account.id})`} fillOpacity={1} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--text-muted)", fontSize: 13 }}>
+                    No follower history yet
+                  </div>
+                )}
               </div>
             </div>
 
@@ -335,12 +367,10 @@ export default function AnalyticsPage() {
     load();
   }, []);
 
-  let overviewChartData = overviewSeries.length > 0
-    ? overviewSeries.map(pt => ({ ...pt, date: new Date(pt.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) }))
-    : [
-        { date: "Jul 1", value: 3200 }, { date: "Jul 2", value: 3350 }, { date: "Jul 3", value: 3280 },
-        { date: "Jul 4", value: 3510 }, { date: "Jul 5", value: 3620 }, { date: "Jul 6", value: 3700 },
-      ];
+  let overviewChartData = overviewSeries.map(pt => ({
+    ...pt,
+    date: new Date(pt.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+  }));
 
   if (overviewSeries.length === 1) {
     const prevDate = new Date(overviewSeries[0].date);
@@ -441,21 +471,27 @@ export default function AnalyticsPage() {
               <div className="card animate-fade-in-up stagger-2" style={{ marginBottom: 16 }}>
                 <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 20, color: "var(--text-secondary)" }}>Combined Follower Growth (30d)</h3>
                 <div style={{ height: 240 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={overviewChartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="overviewGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="var(--primary-400)" stopOpacity={0.25} />
-                          <stop offset="95%" stopColor="var(--primary-400)" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="date" stroke="var(--text-tertiary)" fontSize={11} tickLine={false} axisLine={false} dy={10} />
-                      <YAxis stroke="var(--text-tertiary)" fontSize={11} tickLine={false} axisLine={false} dx={-5} />
-                      <Tooltip contentStyle={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", fontSize: 12, color: "var(--text-primary)" }} />
-                      <Area type="monotone" dataKey="value" stroke="var(--primary-400)" strokeWidth={2.5} fillOpacity={1} fill="url(#overviewGrad)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  {overviewChartData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={overviewChartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="overviewGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="var(--primary-400)" stopOpacity={0.25} />
+                            <stop offset="95%" stopColor="var(--primary-400)" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="date" stroke="var(--text-tertiary)" fontSize={11} tickLine={false} axisLine={false} dy={10} />
+                        <YAxis stroke="var(--text-tertiary)" fontSize={11} tickLine={false} axisLine={false} dx={-5} />
+                        <Tooltip contentStyle={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", fontSize: 12, color: "var(--text-primary)" }} />
+                        <Area type="monotone" dataKey="value" stroke="var(--primary-400)" strokeWidth={2.5} fillOpacity={1} fill="url(#overviewGrad)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--text-muted)", fontSize: 13 }}>
+                      No follower history yet. Sync your accounts to view growth over time.
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -517,7 +553,7 @@ export default function AnalyticsPage() {
                 <span className="badge badge-success" style={{ fontSize: 10 }}>Connected</span>
               </div>
 
-              <AccountPanel account={selectedAccount} accentColor={meta.color} gradient={meta.gradient} />
+              <AccountPanel account={selectedAccount} accentColor={meta.color} />
             </div>
           )}
         </>

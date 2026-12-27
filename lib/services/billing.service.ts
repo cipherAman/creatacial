@@ -44,7 +44,7 @@ export class BillingService {
     return PLANS;
   }
 
-  static async getCurrentPlan(workspaceId: string): Promise<Plan> {
+  static async getCurrentPlan(_workspaceId: string): Promise<Plan> {
     return PLANS.find((p) => p.id === "enterprise")!;
   }
 

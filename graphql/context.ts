@@ -2,6 +2,7 @@
 // Builds request context with optional auth for all resolvers
 
 import { optionalAuth, extractToken, type AuthContext } from "@/lib/middleware/auth-guard";
+import { AuthenticationError } from "@/lib/utils/errors";
 
 export interface GqlContext {
   auth: AuthContext | null;
@@ -20,7 +21,7 @@ export async function createContext(request: Request): Promise<GqlContext> {
  */
 export function requireAuth(ctx: GqlContext): AuthContext {
   if (!ctx.auth) {
-    throw new Error("Authentication required");
+    throw new AuthenticationError();
   }
   return ctx.auth;
 }

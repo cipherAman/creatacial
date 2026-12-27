@@ -19,14 +19,37 @@ export interface AuthContext {
 // ─── Short-lived Session Cache ──────────────────────────
 // Deduplicates parallel auth lookups that occur when layout + page
 // components fire simultaneous GraphQL requests with the same token.
-// Without this, every navigation triggers 4 redundant DB roundtrips.
 const sessionCache = new Map<string, { auth: AuthContext; expiresAt: number }>();
 const SESSION_CACHE_TTL_MS = 5_000;
 
+function safeDecodeURIComponent(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Invalidate cached sessions by sessionId, userId, or clear all.
+ */
+export function invalidateSessionCache(filter?: { sessionId?: string; userId?: string }) {
+  if (!filter) {
+    sessionCache.clear();
+    return;
+  }
+  for (const [key, entry] of sessionCache) {
+    if (
+      (filter.sessionId && entry.auth.sessionId === filter.sessionId) ||
+      (filter.userId && entry.auth.user.id === filter.userId)
+    ) {
+      sessionCache.delete(key);
+    }
+  }
+}
+
 /**
  * Validates a session token and returns the authenticated user context.
- * Uses a short-lived in-memory cache to avoid duplicate DB queries
- * when multiple requests arrive with the same token within 5 seconds.
  */
 export async function authenticateRequest(
   token: string | null | undefined
@@ -35,14 +58,12 @@ export async function authenticateRequest(
     throw new AuthenticationError("No session token provided");
   }
 
-  // Strip "Bearer " prefix if present
-  const cleanToken = token.startsWith("Bearer ") ? token.slice(7) : token;
-
-  // Better Auth tokens in cookies/headers are formatted as "token.signature".
-  // The database only stores the first (base token) part, so we split by "." and query using it.
+  const cleanToken = (token.startsWith("Bearer ") ? token.slice(7) : token).trim();
   const databaseToken = cleanToken.split(".")[0];
+  if (!databaseToken) {
+    throw new AuthenticationError("Invalid session token");
+  }
 
-  // Check in-memory cache first (avoids duplicate DB hits from parallel requests)
   const cached = sessionCache.get(databaseToken);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.auth;
@@ -67,8 +88,8 @@ export async function authenticateRequest(
   }
 
   if (session.expiresAt < new Date()) {
-    // Clean up expired session
-    await prisma.session.delete({ where: { id: session.id } });
+    await prisma.session.deleteMany({ where: { id: session.id } });
+    sessionCache.delete(databaseToken);
     throw new AuthenticationError("Session expired");
   }
 
@@ -77,13 +98,11 @@ export async function authenticateRequest(
     sessionId: session.id,
   };
 
-  // Cache the result to deduplicate parallel lookups
   sessionCache.set(databaseToken, {
     auth,
     expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
   });
 
-  // Periodically prune expired entries to prevent unbounded growth
   if (sessionCache.size > 100) {
     const now = Date.now();
     for (const [key, value] of sessionCache) {
@@ -96,7 +115,6 @@ export async function authenticateRequest(
 
 /**
  * Optional authentication — returns null context if no token.
- * Used for public endpoints that have enhanced behavior for logged-in users.
  */
 export async function optionalAuth(
   token: string | null | undefined
@@ -115,22 +133,20 @@ export async function optionalAuth(
 export function extractToken(request: Request): string | null {
   const authHeader = request.headers.get("authorization");
   if (authHeader?.startsWith("Bearer ")) {
-    return authHeader.slice(7);
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
   }
 
-  // Also check cookies
   const cookieHeader = request.headers.get("cookie");
   if (cookieHeader) {
-    // Check better-auth session token first
-    let match = cookieHeader.match(/better-auth\.session_token=([^;]+)/);
-    if (match) {
-      return decodeURIComponent(match[1]);
+    const betterMatch = cookieHeader.match(/(?:^|; )better-auth\.session_token=([^;]+)/);
+    if (betterMatch?.[1]) {
+      return safeDecodeURIComponent(betterMatch[1]);
     }
 
-    // Check custom session token (ensuring we don't accidentally match better-auth.session_token)
-    match = cookieHeader.match(/(?:^|; )session_token=([^;]*)/);
-    if (match && match[1]) {
-      return decodeURIComponent(match[1]);
+    const customMatch = cookieHeader.match(/(?:^|; )session_token=([^;]+)/);
+    if (customMatch?.[1]) {
+      return safeDecodeURIComponent(customMatch[1]);
     }
   }
 

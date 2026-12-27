@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { SparklesIcon, TrashIcon } from "@/components/icons";
+import { SparklesIcon, TrashIcon, PlusIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
 import ReactMarkdown from "react-markdown";
 
@@ -90,23 +90,31 @@ export default function AiPage() {
       return;
     }
 
+    const controller = new AbortController();
     async function loadMessages() {
       try {
-        const data = await gql<{ aiChatMessages: ChatMessage[] }>(`
-          query GetChatMessages($chatId: String!) {
+        const data = await gql<{ aiChatMessages: ChatMessage[] }>(
+          `query GetChatMessages($chatId: String!) {
             aiChatMessages(chatId: $chatId) {
               id
               role
               content
             }
-          }
-        `, { chatId });
-        setMessages(data.aiChatMessages);
-      } catch (err) {
-        console.error("Failed to load messages", err);
+          }`,
+          { chatId },
+          { signal: controller.signal }
+        );
+        if (!controller.signal.aborted) {
+          setMessages(data.aiChatMessages);
+        }
+      } catch (err: any) {
+        if (err?.name !== "AbortError") {
+          console.error("Failed to load messages", err);
+        }
       }
     }
-    loadMessages();
+    void loadMessages();
+    return () => controller.abort();
   }, [chatId]);
 
   // Auto-scroll to bottom when messages or loading state changes
@@ -149,23 +157,23 @@ export default function AiPage() {
       };
       setMessages((prev) => [...prev, assistantMsg]);
 
-      if (!chatId) {
+      const isNewChat = !chatId;
+      if (isNewChat) {
         setChatId(data.aiChat.chatId);
-      }
-
-      // Always refresh chat list to pick up new/updated chats
-      const listData = await gql<{ aiChats: ChatPreview[] }>(`
-        query GetAiChats {
-          aiChats {
-            id
-            title
+        // Only fetch chat list when a new conversation was created
+        const listData = await gql<{ aiChats: ChatPreview[] }>(`
+          query GetAiChats {
+            aiChats {
+              id
+              title
+            }
           }
-        }
-      `);
-      setChats(listData.aiChats);
+        `);
+        setChats(listData.aiChats);
+      }
     } catch (err: any) {
       console.error("Failed to get AI completion", err);
-      const errMsg = err?.message || "Sorry, I encountered an issue generating a response. Please check your OpenAI API key.";
+      const errMsg = err?.message || "Sorry, I encountered an issue generating a response.";
       setMessages((prev) => [
         ...prev,
         {
@@ -175,13 +183,6 @@ export default function AiPage() {
           isError: true
         }
       ]);
-      // Refresh sidebar in case the chat was partially created on the server
-      try {
-        const listData = await gql<{ aiChats: ChatPreview[] }>(`
-          query GetAiChats { aiChats { id title } }
-        `);
-        setChats(listData.aiChats);
-      } catch { /* ignore */ }
     } finally {
       setLoading(false);
     }
@@ -369,7 +370,7 @@ export default function AiPage() {
                 lineHeight: 1.6,
               }}>
                 {msg.isError && <span style={{ fontWeight: 600, display: "block", marginBottom: 4 }}>Error</span>}
-                <AnimatedMarkdownRenderer content={msg.content} animate={msg.animate} />
+                <AnimatedMarkdownRenderer key={msg.id} content={msg.content} animate={msg.animate} />
               </div>
             </div>
           ))}
@@ -418,53 +419,39 @@ export default function AiPage() {
   );
 }
 
-// Simple Helper for PlusIcon since we need it in the sidebar
-function PlusIcon({ size = 16 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="12" y1="5" x2="12" y2="19"></line>
-      <line x1="5" y1="12" x2="19" y2="12"></line>
-    </svg>
-  );
-}
-
 function AnimatedMarkdownRenderer({ content, animate }: { content: string; animate?: boolean }) {
-  const [displayed, setDisplayed] = useState(animate ? "" : content);
+  const [charCount, setCharCount] = useState(() => (animate ? 0 : content.length));
 
   useEffect(() => {
-    if (!animate) {
-      setDisplayed(content);
-      return;
-    }
-    
-    // Reset if content changes but animate is true
-    setDisplayed("");
-    let i = 0;
+    if (!animate) return;
+
+    const step = Math.max(4, Math.ceil(content.length / 45));
+    let current = 0;
     const timer = setInterval(() => {
-      i++;
-      setDisplayed(content.slice(0, i));
-      if (i >= content.length) {
+      current = Math.min(content.length, current + step);
+      setCharCount(current);
+      if (current >= content.length) {
         clearInterval(timer);
       }
-    }, 12);
+    }, 25);
 
     return () => clearInterval(timer);
   }, [content, animate]);
 
-  // Auto-scroll during typing animation
+  const displayed = animate ? content.slice(0, charCount) : content;
+
   useEffect(() => {
-    if (animate) {
-      const panel = document.querySelector('.ai-chat-panel');
-      if (panel) {
-        panel.scrollTop = panel.scrollHeight;
-      }
+    if (!animate) return;
+    const panel = document.querySelector(".ai-chat-panel");
+    if (panel) {
+      panel.scrollTop = panel.scrollHeight;
     }
-  }, [displayed, animate]);
+  }, [charCount, animate]);
 
   return (
     <>
       <MarkdownRenderer content={displayed} />
-      {animate && displayed.length < content.length && (
+      {animate && charCount < content.length && (
         <span style={{ display: "inline-block", width: 4, height: 14, background: "var(--primary-500)", marginLeft: 2, verticalAlign: "middle", animation: "blink 1s step-end infinite" }} />
       )}
     </>

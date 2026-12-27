@@ -1,13 +1,15 @@
 // ─── Media Service ──────────────────────────────────────
 // Manages media uploads to Cloudinary/S3 and asset tracking
 
+import { randomUUID } from "crypto";
+import { mkdir, unlink, writeFile } from "fs/promises";
+import path from "path";
 import { prisma } from "@/lib/prisma";
 import { MediaError } from "@/lib/utils/errors";
 import { MEDIA } from "@/lib/constants";
 
 import { v2 as cloudinary } from "cloudinary";
 
-// Initialize Cloudinary
 if (process.env.CLOUDINARY_CLOUD_NAME) {
   cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -25,11 +27,18 @@ export interface UploadResult {
   size: number;
 }
 
+function buildThumbnailUrl(secureUrl: string, isVideo: boolean): string {
+  const transformed = secureUrl.replace(
+    /\/upload\//,
+    isVideo ? "/upload/w_200,h_200,c_fill,so_auto/" : "/upload/w_200,h_200,c_fill/"
+  );
+  return isVideo ? transformed.replace(/\.(mp4|mov|webm|mkv)(\?.*)?$/i, ".jpg$2") : transformed;
+}
+
 export class MediaService {
   private static cloudName = process.env.CLOUDINARY_CLOUD_NAME || "";
 
   static async upload(userId: string, file: File): Promise<UploadResult> {
-    // Validate file
     if (file.size > MEDIA.MAX_FILE_SIZE) {
       throw new MediaError(`File too large. Max size: ${MEDIA.MAX_FILE_SIZE / 1024 / 1024}MB`);
     }
@@ -40,10 +49,8 @@ export class MediaService {
       throw new MediaError(`Unsupported file type: ${file.type}`);
     }
 
-    // Upload to Cloudinary
-    const uploadResult = await this._uploadToCloudinary(file);
+    const uploadResult = await this._uploadToCloudinary(file, isVideo);
 
-    // Save asset record
     const asset = await prisma.mediaAsset.create({
       data: {
         userId,
@@ -84,8 +91,13 @@ export class MediaService {
     const asset = await prisma.mediaAsset.findFirst({ where: { id: assetId, userId } });
     if (!asset) throw new MediaError("Asset not found");
 
-    // Delete from Cloudinary
-    if (asset.publicId) {
+    if (asset.publicId?.startsWith("local_") && asset.url.startsWith("/uploads/")) {
+      const uploadsDir = path.resolve(process.cwd(), "public", "uploads");
+      const filePath = path.resolve(process.cwd(), "public", asset.url.replace(/^\/+/, ""));
+      if (filePath.startsWith(uploadsDir + path.sep)) {
+        await unlink(filePath).catch(() => {});
+      }
+    } else if (asset.publicId) {
       const resourceType = asset.type === "VIDEO" ? "video" : "image";
       await this._deleteFromCloudinary(asset.publicId, resourceType);
     }
@@ -95,7 +107,7 @@ export class MediaService {
 
   // ─── Cloudinary Integration ─────────────────────────────
 
-  private static async _uploadToCloudinary(file: File): Promise<{
+  private static async _uploadToCloudinary(file: File, isVideo: boolean): Promise<{
     secure_url: string;
     thumbnail_url?: string;
     public_id: string;
@@ -104,10 +116,21 @@ export class MediaService {
     duration?: number;
   }> {
     if (!this.cloudName) {
-      // Fallback: store locally (development mode)
+      if (process.env.NODE_ENV === "production") {
+        throw new MediaError("Media storage is not configured (CLOUDINARY_CLOUD_NAME missing)");
+      }
+      const ext = path.extname(file.name).replace(/[^a-zA-Z0-9.]/g, "").slice(0, 10);
+      const filename = `${Date.now()}-${randomUUID().slice(0, 8)}${ext}`;
+      const uploadsDir = path.resolve(process.cwd(), "public", "uploads");
+      await mkdir(uploadsDir, { recursive: true });
+      const buffer = Buffer.from(await file.arrayBuffer());
+      await writeFile(path.join(uploadsDir, filename), buffer);
+
+      const url = `/uploads/${filename}`;
       return {
-        secure_url: `/uploads/${Date.now()}-${file.name}`,
-        public_id: `local_${Date.now()}`,
+        secure_url: url,
+        thumbnail_url: isVideo ? undefined : url,
+        public_id: `local_${filename}`,
       };
     }
 
@@ -115,7 +138,7 @@ export class MediaService {
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
-      return new Promise((resolve, reject) => {
+      return await new Promise((resolve, reject) => {
         cloudinary.uploader.upload_stream(
           { resource_type: "auto", folder: "creatacial" },
           (error, result) => {
@@ -124,7 +147,7 @@ export class MediaService {
             } else {
               resolve({
                 secure_url: result.secure_url,
-                thumbnail_url: result.secure_url.replace(/\/upload\//, "/upload/w_200,h_200,c_fill/"),
+                thumbnail_url: buildThumbnailUrl(result.secure_url, isVideo),
                 public_id: result.public_id,
                 width: result.width,
                 height: result.height,
@@ -134,26 +157,30 @@ export class MediaService {
           }
         ).end(buffer);
       });
-    } catch (err: any) {
-      throw new MediaError(`Cloudinary upload failed: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Unknown upload error";
+      throw new MediaError(`Cloudinary upload failed: ${message}`);
     }
   }
 
   private static async _deleteFromCloudinary(publicId: string, resourceType: string = "image"): Promise<void> {
     if (!this.cloudName) return;
-    try {
-      await new Promise((resolve, reject) => {
-        cloudinary.uploader.destroy(
-          publicId,
-          { resource_type: resourceType },
-          (error, result) => {
-            if (error) reject(error);
-            else resolve(result);
+    await new Promise<void>((resolve, reject) => {
+      cloudinary.uploader.destroy(
+        publicId,
+        { resource_type: resourceType },
+        (error, result) => {
+          if (error) {
+            reject(new MediaError(`Failed to delete remote media: ${error.message}`));
+            return;
           }
-        );
-      });
-    } catch (err) {
-      console.error("[MediaService] Failed to delete from Cloudinary:", err);
-    }
+          if (result?.result && result.result !== "ok" && result.result !== "not found") {
+            reject(new MediaError(`Failed to delete remote media: ${result.result}`));
+            return;
+          }
+          resolve();
+        }
+      );
+    });
   }
 }

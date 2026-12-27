@@ -28,6 +28,9 @@ export interface ConnectAccountInput {
   metadata?: Record<string, unknown>;
 }
 
+// ─── Refresh Deduplication ──────────────────────────────
+const refreshInFlight = new Map<string, Promise<string>>();
+
 // ─── Service ────────────────────────────────────────────
 
 export class SocialService {
@@ -187,20 +190,32 @@ export class SocialService {
   static async getAccessToken(accountId: string): Promise<string> {
     const account = await prisma.socialAccount.findUnique({
       where: { id: accountId },
-      select: { accessToken: true, refreshToken: true, tokenExpiry: true, platform: true },
+      select: { accessToken: true, refreshToken: true, tokenExpiry: true, platform: true, isActive: true },
     });
 
     if (!account) throw new NotFoundError("Social Account", accountId);
+    if (!account.isActive) {
+      throw new PlatformError(account.platform, "Account is disconnected");
+    }
 
     const decryptedAccess = await decrypt(account.accessToken);
     if (decryptedAccess === "mock_access_token") {
       return decryptedAccess;
     }
 
-    // Check if token needs refresh
+    // Check if token needs refresh (with in-flight deduplication per account)
     if (account.tokenExpiry && account.tokenExpiry < new Date()) {
       if (account.refreshToken) {
-        return this._refreshAccessToken(accountId, account.platform, account.refreshToken);
+        let pending = refreshInFlight.get(accountId);
+        if (!pending) {
+          pending = this._refreshAccessToken(accountId, account.platform, account.refreshToken).finally(
+            () => {
+              refreshInFlight.delete(accountId);
+            }
+          );
+          refreshInFlight.set(accountId, pending);
+        }
+        return pending;
       }
       throw new PlatformError(account.platform, "Access token expired and no refresh token available");
     }

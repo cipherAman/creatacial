@@ -111,6 +111,27 @@ const COMMON_AUTOCOMPLETE_PHRASES = [
   "Thanks for subscribing! Glad you liked the content."
 ];
 
+async function fetchInboxData(signal?: AbortSignal) {
+  return gql<{ notifications: Notification[]; unreadNotificationCount: number; socialAccounts: any[] }>(
+    `query GetInboxData {
+      notifications(limit: 50) {
+        id
+        type
+        title
+        body
+        read
+        createdAt
+      }
+      unreadNotificationCount
+      socialAccounts {
+        id
+      }
+    }`,
+    undefined,
+    { signal }
+  );
+}
+
 export default function InboxPage() {
   const [activeTab, setActiveTab] = useState<"notifications" | "comments">("comments");
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -120,46 +141,55 @@ export default function InboxPage() {
 
   // Social Inbox states
   const [comments, setComments] = useState<Comment[]>(MOCK_COMMENTS);
-  const [selectedCommentId, setSelectedCommentId] = useState<string>("c-5");
+  const [selectedCommentId, setSelectedCommentId] = useState<string>("");
   const [replyText, setReplyText] = useState("");
 
-  const loadNotifications = async () => {
+  const loadNotifications = async (signal?: AbortSignal) => {
     try {
-      const data = await gql<{ notifications: Notification[]; unreadNotificationCount: number; socialAccounts: any[] }>(`
-        query GetInboxData {
-          notifications(limit: 50) {
-            id
-            type
-            title
-            body
-            read
-            createdAt
-          }
-          unreadNotificationCount
-          socialAccounts {
-            id
-          }
-        }
-      `);
+      const data = await fetchInboxData(signal);
+      if (signal?.aborted) return;
       setNotifications(data.notifications);
       setUnreadCount(data.unreadNotificationCount);
-      
-      // Remove static mock inbox comments if the user has actually connected any social accounts
+
       if (data.socialAccounts && data.socialAccounts.length > 0) {
         setComments([]);
         setSelectedCommentId("");
       }
     } catch (err: any) {
-      setError(err.message || "Failed to load notifications");
+      if (err?.name !== "AbortError") {
+        setError(err.message || "Failed to load notifications");
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    setTimeout(() => {
-      loadNotifications();
-    }, 0);
+    const controller = new AbortController();
+    async function init() {
+      try {
+        const data = await fetchInboxData(controller.signal);
+        if (controller.signal.aborted) return;
+        setNotifications(data.notifications);
+        setUnreadCount(data.unreadNotificationCount);
+        if (data.socialAccounts && data.socialAccounts.length > 0) {
+          setComments([]);
+          setSelectedCommentId("");
+        }
+      } catch (err: any) {
+        if (err?.name !== "AbortError") {
+          setError(err.message || "Failed to load notifications");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+    void init();
+    return () => controller.abort();
   }, []);
 
   const handleMarkRead = async (id: string) => {
@@ -227,6 +257,7 @@ export default function InboxPage() {
       case "LINKEDIN": return <LinkedInIcon size={14} />;
       case "YOUTUBE": return <YoutubeIcon size={14} />;
       case "INSTAGRAM": return <InstagramIcon size={14} />;
+      case "FACEBOOK": return <FacebookIcon size={14} />;
       default: return null;
     }
   };
@@ -539,7 +570,7 @@ export default function InboxPage() {
                           border: "none"
                         }}>
                           <p style={{ fontSize: 13, lineHeight: 1.5 }}>{r.text}</p>
-                          <span style={{ fontSize: 10, color: isUser ? "rgba(0,0,0,0.5)" : "var(--text-muted)", marginTop: 6, display: "block" }}>
+                          <span style={{ fontSize: 10, color: isUser ? "rgba(255,255,255,0.65)" : "var(--text-muted)", marginTop: 6, display: "block" }}>
                             {formatDate(r.createdAt)}
                           </span>
                         </div>

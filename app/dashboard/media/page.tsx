@@ -18,6 +18,28 @@ interface MediaAsset {
   createdAt: string;
 }
 
+async function queryMediaAssets(signal?: AbortSignal) {
+  return gql<{ mediaAssets: MediaAsset[] }>(
+    `query GetMediaAssets {
+      mediaAssets(limit: 50) {
+        id
+        fileName
+        mimeType
+        type
+        size
+        url
+        thumbnailUrl
+        width
+        height
+        duration
+        createdAt
+      }
+    }`,
+    undefined,
+    { signal }
+  );
+}
+
 export default function MediaPage() {
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,37 +49,43 @@ export default function MediaPage() {
   const [copySuccess, setCopySuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchAssets = async () => {
+  const fetchAssets = async (signal?: AbortSignal) => {
     try {
-      const data = await gql<{ mediaAssets: MediaAsset[] }>(`
-        query GetMediaAssets {
-          mediaAssets(limit: 50) {
-            id
-            fileName
-            mimeType
-            type
-            size
-            url
-            thumbnailUrl
-            width
-            height
-            duration
-            createdAt
-          }
-        }
-      `);
-      setAssets(data.mediaAssets);
+      const data = await queryMediaAssets(signal);
+      if (!signal?.aborted) {
+        setAssets(data.mediaAssets);
+      }
     } catch (err: any) {
-      setError(err.message || "Failed to load media assets");
+      if (err?.name !== "AbortError") {
+        setError(err.message || "Failed to load media assets");
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    setTimeout(() => {
-      fetchAssets();
-    }, 0);
+    const controller = new AbortController();
+    async function init() {
+      try {
+        const data = await queryMediaAssets(controller.signal);
+        if (!controller.signal.aborted) {
+          setAssets(data.mediaAssets);
+        }
+      } catch (err: any) {
+        if (err?.name !== "AbortError") {
+          setError(err.message || "Failed to load media assets");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+    void init();
+    return () => controller.abort();
   }, []);
 
   const handleFileUpload = async (file: File) => {
@@ -94,8 +122,9 @@ export default function MediaPage() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      handleFileUpload(e.target.files[0]);
+      void handleFileUpload(e.target.files[0]);
     }
+    e.target.value = "";
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -306,7 +335,7 @@ export default function MediaPage() {
             alignItems: "center",
             justifyContent: "center",
             padding: 24,
-            animation: "fade-in 0.2s ease-out"
+            animation: "fadeIn 0.2s ease-out"
           }}
         >
           <div

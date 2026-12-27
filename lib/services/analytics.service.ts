@@ -54,39 +54,59 @@ export interface AccountStats {
   recentPosts: PostAnalytics[];
 }
 
+function calcGrowth(current: number, previous: number): number {
+  if (previous) return ((current - previous) / previous) * 100;
+  return current > 0 ? 100 : 0;
+}
+
 export class AnalyticsService {
   static async getDashboardStats(userId: string): Promise<DashboardStats> {
     const cacheKey = `analytics:dash:${userId}`;
     const cached = await cacheGet<DashboardStats>(cacheKey);
     if (cached) return cached;
 
-    const accounts = await prisma.socialAccount.findMany({
-      where: { userId, isActive: true },
-      select: { id: true },
-    });
+    const [accounts, postCount, scheduledCount] = await Promise.all([
+      prisma.socialAccount.findMany({
+        where: { userId, isActive: true },
+        select: { id: true },
+      }),
+      prisma.post.count({ where: { userId } }),
+      prisma.post.count({ where: { userId, status: "SCHEDULED" } }),
+    ]);
     const ids = accounts.map((a) => a.id);
 
     if (!ids.length) {
-      return { totalFollowers: 0, totalEngagement: 0, totalReach: 0, totalImpressions: 0, followerGrowth: 0, engagementGrowth: 0, reachGrowth: 0, impressionsGrowth: 0, accountCount: 0, postCount: 0, scheduledCount: 0 };
+      const emptyStats: DashboardStats = {
+        totalFollowers: 0,
+        totalEngagement: 0,
+        totalReach: 0,
+        totalImpressions: 0,
+        followerGrowth: 0,
+        engagementGrowth: 0,
+        reachGrowth: 0,
+        impressionsGrowth: 0,
+        accountCount: 0,
+        postCount,
+        scheduledCount,
+      };
+      await cacheSet(cacheKey, emptyStats, 600);
+      return emptyStats;
     }
 
-    const latest = await prisma.analyticsSnapshot.findMany({
-      where: { accountId: { in: ids } },
-      orderBy: { date: "desc" },
-      distinct: ["accountId"],
-    });
-
     const weekAgo = new Date();
-    weekAgo.setDate(weekAgo.getDate() - 7);
-    const prev = await prisma.analyticsSnapshot.findMany({
-      where: { accountId: { in: ids }, date: { lte: weekAgo } },
-      orderBy: { date: "desc" },
-      distinct: ["accountId"],
-    });
+    weekAgo.setUTCDate(weekAgo.getUTCDate() - 7);
 
-    const [postCount, scheduledCount] = await Promise.all([
-      prisma.post.count({ where: { userId } }),
-      prisma.post.count({ where: { userId, status: "SCHEDULED" } }),
+    const [latest, prev] = await Promise.all([
+      prisma.analyticsSnapshot.findMany({
+        where: { accountId: { in: ids } },
+        orderBy: { date: "desc" },
+        distinct: ["accountId"],
+      }),
+      prisma.analyticsSnapshot.findMany({
+        where: { accountId: { in: ids }, date: { lte: weekAgo } },
+        orderBy: { date: "desc" },
+        distinct: ["accountId"],
+      }),
     ]);
 
     const cur = latest.reduce(
@@ -103,10 +123,10 @@ export class AnalyticsService {
       totalEngagement: cur.e,
       totalReach: cur.r,
       totalImpressions: cur.i,
-      followerGrowth: old.f ? ((cur.f - old.f) / old.f) * 100 : (cur.f > 0 ? 100 : 0),
-      engagementGrowth: old.e ? ((cur.e - old.e) / old.e) * 100 : (cur.e > 0 ? 100 : 0),
-      reachGrowth: old.r ? ((cur.r - old.r) / old.r) * 100 : (cur.r > 0 ? 100 : 0),
-      impressionsGrowth: old.i ? ((cur.i - old.i) / old.i) * 100 : (cur.i > 0 ? 100 : 0),
+      followerGrowth: calcGrowth(cur.f, old.f),
+      engagementGrowth: calcGrowth(cur.e, old.e),
+      reachGrowth: calcGrowth(cur.r, old.r),
+      impressionsGrowth: calcGrowth(cur.i, old.i),
       accountCount: ids.length,
       postCount,
       scheduledCount,
@@ -117,13 +137,22 @@ export class AnalyticsService {
   }
 
   static async getFollowerTimeSeries(userId: string, days = 30): Promise<TimeSeriesPoint[]> {
+    const safeDays = Math.min(365, Math.max(1, days));
     const since = new Date();
-    since.setDate(since.getDate() - days);
-    const accounts = await prisma.socialAccount.findMany({ where: { userId, isActive: true }, select: { id: true } });
+    since.setUTCDate(since.getUTCDate() - safeDays);
+
+    const accounts = await prisma.socialAccount.findMany({
+      where: { userId, isActive: true },
+      select: { id: true },
+    });
+    if (!accounts.length) return [];
+
     const snaps = await prisma.analyticsSnapshot.findMany({
       where: { accountId: { in: accounts.map((a) => a.id) }, date: { gte: since } },
       orderBy: { date: "asc" },
+      select: { date: true, followers: true },
     });
+
     const map = new Map<string, number>();
     for (const s of snaps) {
       const d = s.date.toISOString().split("T")[0]!;
@@ -133,55 +162,51 @@ export class AnalyticsService {
   }
 
   static async getAccountAnalytics(userId: string, accountId: string, days = 30): Promise<AccountStats | null> {
-    // Verify the account belongs to the user
-    const account = await prisma.socialAccount.findFirst({
-      where: { id: accountId, userId, isActive: true },
-      include: { _count: { select: { posts: true } } },
-    });
-    if (!account) return null;
-
-    const cacheKey = `analytics:account:${accountId}:${days}`;
+    const safeDays = Math.min(365, Math.max(1, days));
+    const cacheKey = `analytics:account:${userId}:${accountId}:${safeDays}`;
     const cached = await cacheGet<AccountStats>(cacheKey);
     if (cached) return cached;
 
-    // Latest snapshot
-    const latest = await prisma.analyticsSnapshot.findFirst({
-      where: { accountId },
-      orderBy: { date: "desc" },
-    });
-
-    // Snapshot from ~7 days ago for growth calc
     const weekAgo = new Date();
-    weekAgo.setDate(weekAgo.getDate() - 7);
-    const prev = await prisma.analyticsSnapshot.findFirst({
-      where: { accountId, date: { lte: weekAgo } },
-      orderBy: { date: "desc" },
-    });
-
-    // Time series
+    weekAgo.setUTCDate(weekAgo.getUTCDate() - 7);
     const since = new Date();
-    since.setDate(since.getDate() - days);
-    const snaps = await prisma.analyticsSnapshot.findMany({
-      where: { accountId, date: { gte: since } },
-      orderBy: { date: "asc" },
-    });
+    since.setUTCDate(since.getUTCDate() - safeDays);
+
+    const [account, latest, prev, snaps, recentPostsRaw] = await Promise.all([
+      prisma.socialAccount.findFirst({
+        where: { id: accountId, userId, isActive: true },
+        include: { _count: { select: { posts: true } } },
+      }),
+      prisma.analyticsSnapshot.findFirst({
+        where: { accountId },
+        orderBy: { date: "desc" },
+      }),
+      prisma.analyticsSnapshot.findFirst({
+        where: { accountId, date: { lte: weekAgo } },
+        orderBy: { date: "desc" },
+      }),
+      prisma.analyticsSnapshot.findMany({
+        where: { accountId, date: { gte: since } },
+        orderBy: { date: "asc" },
+        select: { date: true, followers: true },
+      }),
+      prisma.postPlatform.findMany({
+        where: { accountId },
+        orderBy: { publishedAt: "desc" },
+        take: 10,
+        include: { post: { select: { content: true } } },
+      }),
+    ]);
+
+    if (!account) return null;
 
     const timeSeries: TimeSeriesPoint[] = snaps.map((s) => ({
       date: s.date.toISOString().split("T")[0]!,
       value: s.followers,
     }));
 
-    const postCount = account._count.posts;
-
-    const recentPostsRaw = await prisma.postPlatform.findMany({
-      where: { accountId },
-      orderBy: { publishedAt: "desc" },
-      take: 10,
-      include: { post: true }
-    });
-
-    const recentPosts: PostAnalytics[] = recentPostsRaw.map(p => {
-      const metrics = (p.metrics as any) || {};
+    const recentPosts: PostAnalytics[] = recentPostsRaw.map((p) => {
+      const metrics = (p.metrics as Record<string, number> | null) || {};
       return {
         id: p.id,
         content: p.platformContent || p.post.content,
@@ -204,12 +229,12 @@ export class AnalyticsService {
       impressions: latest?.impressions ?? 0,
       clicks: latest?.clicks ?? 0,
       shares: latest?.shares ?? 0,
-      followerGrowth: prev && prev.followers ? ((( latest?.followers ?? 0) - prev.followers) / prev.followers) * 100 : ((latest?.followers ?? 0) > 0 ? 100 : 0),
-      engagementGrowth: prev && prev.engagement ? (((latest?.engagement ?? 0) - prev.engagement) / prev.engagement) * 100 : ((latest?.engagement ?? 0) > 0 ? 100 : 0),
-      reachGrowth: prev && prev.reach ? (((latest?.reach ?? 0) - prev.reach) / prev.reach) * 100 : ((latest?.reach ?? 0) > 0 ? 100 : 0),
-      impressionsGrowth: prev && prev.impressions ? (((latest?.impressions ?? 0) - prev.impressions) / prev.impressions) * 100 : ((latest?.impressions ?? 0) > 0 ? 100 : 0),
+      followerGrowth: calcGrowth(latest?.followers ?? 0, prev?.followers ?? 0),
+      engagementGrowth: calcGrowth(latest?.engagement ?? 0, prev?.engagement ?? 0),
+      reachGrowth: calcGrowth(latest?.reach ?? 0, prev?.reach ?? 0),
+      impressionsGrowth: calcGrowth(latest?.impressions ?? 0, prev?.impressions ?? 0),
       timeSeries,
-      postCount,
+      postCount: account._count.posts,
       recentPosts,
     };
 
@@ -217,28 +242,44 @@ export class AnalyticsService {
     return stats;
   }
 
-  static async saveSnapshot(accountId: string, data: { followers: number; following: number; totalPosts: number; engagement: number; reach: number; impressions: number; clicks?: number; shares?: number; metadata?: Record<string, unknown> }) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const result = await prisma.analyticsSnapshot.upsert({
-      where: { accountId_date: { accountId, date: today } },
-      create: { accountId, date: today, ...data, metadata: data.metadata as any },
-      update: { ...data, metadata: data.metadata as any },
-    });
-
-    // Invalidate caches
-    const account = await prisma.socialAccount.findUnique({ where: { id: accountId }, select: { userId: true } });
-    const keysToInvalidate = [
-      `analytics:account:${accountId}:7`,
-      `analytics:account:${accountId}:14`,
-      `analytics:account:${accountId}:30`
-    ];
-    if (account) {
-      keysToInvalidate.push(`analytics:dashboard:${account.userId}`);
-      keysToInvalidate.push(`analytics:timeseries:${account.userId}:30`); // Invalidate the combined timeseries too!
+  static async saveSnapshot(
+    accountId: string,
+    data: {
+      followers: number;
+      following: number;
+      totalPosts: number;
+      engagement: number;
+      reach: number;
+      impressions: number;
+      clicks?: number;
+      shares?: number;
+      metadata?: Record<string, unknown>;
     }
+  ) {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
 
-    await Promise.all(keysToInvalidate.map(k => cacheDel(k)));
+    const [result, account] = await Promise.all([
+      prisma.analyticsSnapshot.upsert({
+        where: { accountId_date: { accountId, date: today } },
+        create: { accountId, date: today, ...data, metadata: data.metadata as any },
+        update: { ...data, metadata: data.metadata as any },
+      }),
+      prisma.socialAccount.findUnique({
+        where: { id: accountId },
+        select: { userId: true },
+      }),
+    ]);
+
+    if (account) {
+      await Promise.all([
+        cacheDel(`analytics:dash:${account.userId}`),
+        cacheDel(`analytics:account:${account.userId}:${accountId}:7`),
+        cacheDel(`analytics:account:${account.userId}:${accountId}:14`),
+        cacheDel(`analytics:account:${account.userId}:${accountId}:30`),
+        cacheDel(`analytics:account:${account.userId}:${accountId}:90`),
+      ]);
+    }
 
     return result;
   }

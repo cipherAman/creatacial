@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect } from "react";
 import { CalendarIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
@@ -32,10 +33,11 @@ export default function CalendarPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
     async function loadScheduled() {
       try {
-        const data = await gql<{ scheduledPosts: ScheduledPost[] }>(`
-          query GetScheduledPosts {
+        const data = await gql<{ scheduledPosts: ScheduledPost[] }>(
+          `query GetScheduledPosts {
             scheduledPosts {
               id
               content
@@ -44,16 +46,25 @@ export default function CalendarPage() {
                 platform
               }
             }
-          }
-        `);
-        setPosts(data.scheduledPosts);
+          }`,
+          undefined,
+          { signal: controller.signal }
+        );
+        if (!controller.signal.aborted) {
+          setPosts(data.scheduledPosts);
+        }
       } catch (err: any) {
-        setError(err.message || "Failed to load scheduled posts");
+        if (err?.name !== "AbortError") {
+          setError(err.message || "Failed to load scheduled posts");
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
-    loadScheduled();
+    void loadScheduled();
+    return () => controller.abort();
   }, []);
 
   const getDayIndex = (dateStr: string) => {
@@ -144,20 +155,28 @@ export default function CalendarPage() {
                       const color = platformColors[platform] || "var(--primary-500)";
                       const formattedTime = new Date(post.scheduledAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
                       return (
-                        <div key={post.id} className="glass-card" style={{
-                          padding: "6px 8px",
-                          borderLeft: `3px solid ${color}`,
-                          cursor: "pointer",
-                          fontSize: 11,
-                          marginBottom: 4,
-                        }}>
+                        <Link
+                          key={post.id}
+                          href={`/dashboard/compose?edit=${post.id}`}
+                          className="glass-card"
+                          style={{
+                            display: "block",
+                            textDecoration: "none",
+                            color: "inherit",
+                            padding: "6px 8px",
+                            borderLeft: `3px solid ${color}`,
+                            cursor: "pointer",
+                            fontSize: 11,
+                            marginBottom: 4,
+                          }}
+                        >
                           <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={post.content}>
                             {post.content}
                           </div>
                           <div style={{ color: "var(--text-muted)", fontSize: 10 }}>
                             {platform} · {formattedTime}
                           </div>
-                        </div>
+                        </Link>
                       );
                     })}
                   </div>

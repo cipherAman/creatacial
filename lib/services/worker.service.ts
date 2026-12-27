@@ -32,13 +32,14 @@ async function updateParentPostStatus(postId: string) {
   );
 
   if (allFinished) {
+    const allCancelled = statuses.every((s) => s === "CANCELLED");
     const anyFailed = statuses.some((s) => s === "FAILED");
     const anyPublished = statuses.some((s) => s === "PUBLISHED");
 
     await prisma.post.update({
       where: { id: postId },
       data: {
-        status: anyFailed ? "FAILED" : "PUBLISHED",
+        status: allCancelled ? "CANCELLED" : anyFailed ? "FAILED" : "PUBLISHED",
         publishedAt: anyPublished ? new Date() : null,
       },
     });
@@ -61,7 +62,7 @@ export class WorkerService {
       }),
       prisma.postPlatform.findUnique({
         where: { id: postPlatformId },
-        select: { status: true },
+        select: { status: true, platformContent: true },
       }),
     ]);
 
@@ -101,7 +102,7 @@ export class WorkerService {
       const provider = getProvider(account.platform);
 
       const socialPost = {
-        content: dbPost.content || content,
+        content: postPlatform.platformContent || dbPost.content || content,
         mediaUrls,
         metadata: {
           title: dbPost.title || undefined,

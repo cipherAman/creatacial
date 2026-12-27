@@ -38,25 +38,19 @@ export default function DocsPage() {
         { id: "compose", label: "The Compose Editor" },
         { id: "approval-workflows", label: "Approval Workflows" },
         { id: "ai-assistant", label: "AI Copilot" },
-        { id: "calendar", label: "Content Calendar" },
-        { id: "analytics", label: "Analytics Dashboard" },
       ]
     },
     {
       title: "Advanced AI",
       links: [
         { id: "ai-personas", label: "Custom AI Personas" },
-        { id: "ai-workflows", label: "Automated Workflows" },
-        { id: "prompt-engineering", label: "Prompt Engineering" },
       ]
     },
     {
       title: "Developer API",
       links: [
-        { id: "api-authentication", label: "API Authentication" },
         { id: "api-endpoints", label: "REST Endpoints" },
         { id: "webhooks", label: "Webhooks" },
-        { id: "rate-limits", label: "Rate Limits" },
       ]
     },
     {
@@ -64,8 +58,6 @@ export default function DocsPage() {
       links: [
         { id: "media-guidelines", label: "Media Guidelines" },
         { id: "content-strategy", label: "Content Strategy Guide" },
-        { id: "troubleshooting", label: "Troubleshooting" },
-        { id: "security", label: "Security & Privacy" },
       ]
     }
   ];
@@ -83,7 +75,7 @@ export default function DocsPage() {
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg-base)", color: "var(--text-primary)", fontFamily: "var(--font-sans)" }}>
       
       {/* Top Navbar */}
-      <header style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(5,5,7,0.9)", backdropFilter: "blur(16px)", borderBottom: "1px solid var(--sidebar-border)" }}>
+      <header style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(255,255,255,0.92)", backdropFilter: "blur(16px)", borderBottom: "1px solid var(--border)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 60, padding: "0 24px", maxWidth: 1440, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
             <Link href="/" style={{ display: "flex", alignItems: "center", gap: 4, fontWeight: 700, fontSize: 22, color: "var(--text-primary)", textDecoration: "none", letterSpacing: "-0.02em" }}>
@@ -103,7 +95,7 @@ export default function DocsPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setIsSearchFocused(true)}
-                style={{ width: "100%", height: 36, paddingLeft: 36, fontSize: 13, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", outline: "none", transition: "all 0.2s" }}
+                style={{ width: "100%", height: 36, paddingLeft: 36, fontSize: 13, background: "var(--bg-hover)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", outline: "none", transition: "all 0.2s" }}
               />
               
               {isSearchFocused && searchQuery && (
@@ -112,10 +104,10 @@ export default function DocsPage() {
                   top: "calc(100% + 8px)",
                   left: 0,
                   right: 0,
-                  background: "var(--bg-base)",
-                  border: "1px solid var(--sidebar-border)",
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border)",
                   borderRadius: "var(--radius-md)",
-                  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
+                  boxShadow: "var(--shadow-lg)",
                   zIndex: 100,
                   maxHeight: 400,
                   overflowY: "auto",
@@ -139,7 +131,7 @@ export default function DocsPage() {
                               color: "var(--text-primary)", fontSize: 13, cursor: "pointer", 
                               textAlign: "left", borderRadius: "var(--radius-sm)" 
                             }}
-                            onMouseEnter={(e) => e.currentTarget.style.background = "rgba(255,255,255,0.05)"}
+                            onMouseEnter={(e) => e.currentTarget.style.background = "var(--bg-hover)"}
                             onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
                           >
                             {link.label}
@@ -156,7 +148,7 @@ export default function DocsPage() {
           </div>
           
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <Link href="/" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>Dashboard</Link>
+            <Link href="/dashboard" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>Dashboard</Link>
             <Link href="/register" style={{ fontSize: 13, background: "var(--text-primary)", color: "var(--bg-base)", padding: "6px 12px", borderRadius: "var(--radius-md)", fontWeight: 500, textDecoration: "none" }}>Sign up</Link>
           </div>
         </div>
@@ -166,7 +158,7 @@ export default function DocsPage() {
       <div style={{ display: "flex", flex: 1, maxWidth: 1440, margin: "0 auto", width: "100%" }}>
         
         {/* Left Sidebar */}
-        <aside className="md-block" style={{ width: 280, flexShrink: 0, padding: "32px 24px", borderRight: "1px solid var(--sidebar-border)", position: "sticky", top: 60, height: "calc(100vh - 60px)", overflowY: "auto", display: "none" }}>
+        <aside className="md-block" style={{ width: 280, flexShrink: 0, padding: "32px 24px", borderRight: "1px solid var(--border)", position: "sticky", top: 60, height: "calc(100vh - 60px)", overflowY: "auto" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 40 }}>
             {sidebarCategories.map((category) => (
               <div key={category.title}>
@@ -373,10 +365,10 @@ export default function DocsPage() {
             </p>
             
             <h3 style={{ fontSize: 18, fontWeight: 600, marginTop: 32, marginBottom: 16 }}>Create a Post</h3>
-            <div style={{ background: "#0a0a0a", borderRadius: "var(--radius-lg)", border: "1px solid var(--sidebar-border)", overflow: "hidden" }}>
-              <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--sidebar-border)", display: "flex", gap: 12, alignItems: "center" }}>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 6px", background: "rgba(16, 185, 129, 0.1)", color: "#10b981", borderRadius: 4 }}>POST</span>
-                <span style={{ fontSize: 14, fontFamily: "var(--font-mono)" }}>https://api.creatacial.com/v1/posts</span>
+            <div style={{ background: "#0a0a0a", color: "#f4f4f5", borderRadius: "var(--radius-lg)", border: "1px solid var(--border)", overflow: "hidden" }}>
+              <div style={{ padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.12)", display: "flex", gap: 12, alignItems: "center" }}>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 6px", background: "rgba(16, 185, 129, 0.15)", color: "#10b981", borderRadius: 4 }}>POST</span>
+                <span style={{ fontSize: 14, fontFamily: "var(--font-mono)", color: "#e4e4e7" }}>https://api.creatacial.com/v1/posts</span>
               </div>
               <pre style={{ margin: 0, padding: 20, fontSize: 13, color: "#e5e5e5", overflowX: "auto" }}>
 <code>{`{

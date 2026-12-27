@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect } from "react";
 import {
   TrendingUpIcon, EyeIcon, HeartIcon, ShareIcon,
@@ -30,12 +31,15 @@ const quickActions = [
 
 function SparklineChart({ data, color = "var(--primary-400)" }: { data: number[]; color?: string }) {
   if (!data || data.length === 0) return null;
-  const max = Math.max(...data);
-  const min = Math.min(...data);
+  const normalized = data.length === 1 ? [data[0]!, data[0]!] : data;
+  const max = Math.max(...normalized);
+  const min = Math.min(...normalized);
   const range = max - min || 1;
   const w = 200;
   const h = 48;
-  const points = data.map((v, i) => `${(i / (data.length - 1)) * w},${h - ((v - min) / range) * h}`).join(" ");
+  const points = normalized
+    .map((v, i) => `${(i / (normalized.length - 1)) * w},${h - ((v - min) / range) * h}`)
+    .join(" ");
   const fillPoints = `0,${h} ${points} ${w},${h}`;
 
   return (
@@ -61,6 +65,8 @@ interface DashboardStats {
   totalImpressions: number;
   followerGrowth: number;
   engagementGrowth: number;
+  reachGrowth: number;
+  impressionsGrowth: number;
   accountCount: number;
   postCount: number;
   scheduledCount: number;
@@ -107,6 +113,8 @@ const DEMO_STATS: DashboardStats = {
   totalImpressions: 89300,
   followerGrowth: 12.5,
   engagementGrowth: 2.1,
+  reachGrowth: 8.4,
+  impressionsGrowth: 14.2,
   accountCount: 3,
   postCount: 42,
   scheduledCount: 5,
@@ -145,16 +153,19 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [isDemoMode, setIsDemoMode] = useState(false);
 
-  // Fetch static dashboard data on mount
+  // Fetch dashboard overview and initial 30d series in a single GraphQL roundtrip
   useEffect(() => {
+    const controller = new AbortController();
+
     async function fetchData() {
       try {
         const data = await gql<{
           dashboardStats: DashboardStats;
           socialAccounts: SocialAccount[];
           posts: Post[];
-        }>(`
-          query GetDashboardData {
+          followerTimeSeries: TimeSeriesPoint[];
+        }>(
+          `query GetDashboardData {
             dashboardStats {
               totalFollowers
               totalEngagement
@@ -162,6 +173,8 @@ export default function DashboardPage() {
               totalImpressions
               followerGrowth
               engagementGrowth
+              reachGrowth
+              impressionsGrowth
               accountCount
               postCount
               scheduledCount
@@ -189,63 +202,70 @@ export default function DashboardPage() {
                 status
               }
             }
-          }
-        `);
+            followerTimeSeries(days: 30) {
+              date
+              value
+            }
+          }`,
+          undefined,
+          { signal: controller.signal }
+        );
+
+        if (controller.signal.aborted) return;
 
         if (!data.socialAccounts || data.socialAccounts.length === 0) {
           setStats(DEMO_STATS);
           setAccounts(DEMO_ACCOUNTS);
           setPosts(DEMO_POSTS);
+          setTimeSeries(DEMO_TIMESERIES);
           setIsDemoMode(true);
         } else {
           setStats(data.dashboardStats);
           setAccounts(data.socialAccounts);
           setPosts(data.posts);
+          setTimeSeries(data.followerTimeSeries);
           setIsDemoMode(false);
         }
       } catch (err: any) {
-        setError(err.message || "Failed to load dashboard data");
+        if (err?.name !== "AbortError") {
+          setError(err.message || "Failed to load dashboard data");
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
 
-    fetchData();
+    void fetchData();
+    return () => controller.abort();
   }, []);
 
-  // Fetch dynamic time series data on interval change
-  useEffect(() => {
-    async function fetchTimeSeries() {
-      setFetchingTimeSeries(true);
-      if (isDemoMode) {
-        // Adjust demo timeseries based on days
-        const len = DEMO_TIMESERIES.length;
-        const slice = days === 7 ? DEMO_TIMESERIES.slice(len - 2) : DEMO_TIMESERIES;
-        setTimeSeries(slice);
-        setFetchingTimeSeries(false);
-        return;
-      }
-      try {
-        const data = await gql<{ followerTimeSeries: TimeSeriesPoint[] }>(`
-          query GetTimeSeries($days: Int!) {
-            followerTimeSeries(days: $days) {
-              date
-              value
-            }
-          }
-        `, { days });
-        setTimeSeries(data.followerTimeSeries);
-      } catch (err) {
-        console.error("Failed to load time series data", err);
-      } finally {
-        setFetchingTimeSeries(false);
-      }
+  const handleDaysChange = async (nextDays: 7 | 30 | 90) => {
+    setDays(nextDays);
+    if (isDemoMode) {
+      const len = DEMO_TIMESERIES.length;
+      setTimeSeries(nextDays === 7 ? DEMO_TIMESERIES.slice(len - 2) : DEMO_TIMESERIES);
+      return;
     }
-
-    setTimeout(() => {
-      fetchTimeSeries();
-    }, 0);
-  }, [days, isDemoMode]);
+    setFetchingTimeSeries(true);
+    try {
+      const data = await gql<{ followerTimeSeries: TimeSeriesPoint[] }>(
+        `query GetTimeSeries($days: Int!) {
+          followerTimeSeries(days: $days) {
+            date
+            value
+          }
+        }`,
+        { days: nextDays }
+      );
+      setTimeSeries(data.followerTimeSeries);
+    } catch (err) {
+      console.error("Failed to load time series data", err);
+    } finally {
+      setFetchingTimeSeries(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -267,12 +287,13 @@ export default function DashboardPage() {
   const statsCards = [
     { label: "Total Followers", value: stats?.totalFollowers.toLocaleString() ?? "0", change: `${(stats?.followerGrowth ?? 0).toFixed(1)}%`, up: (stats?.followerGrowth ?? 0) >= 0, icon: <TrendingUpIcon size={18} /> },
     { label: "Engagement Rate", value: `${(stats?.totalEngagement ?? 0).toFixed(1)}%`, change: `${(stats?.engagementGrowth ?? 0).toFixed(1)}%`, up: (stats?.engagementGrowth ?? 0) >= 0, icon: <HeartIcon size={18} /> },
-    { label: "Total Reach", value: stats?.totalReach.toLocaleString() ?? "0", change: "+0%", up: true, icon: <EyeIcon size={18} /> },
-    { label: "Total Impressions", value: stats?.totalImpressions.toLocaleString() ?? "0", change: "+0%", up: true, icon: <ShareIcon size={18} /> },
+    { label: "Total Reach", value: stats?.totalReach.toLocaleString() ?? "0", change: `${(stats?.reachGrowth ?? 0).toFixed(1)}%`, up: (stats?.reachGrowth ?? 0) >= 0, icon: <EyeIcon size={18} /> },
+    { label: "Total Impressions", value: stats?.totalImpressions.toLocaleString() ?? "0", change: `${(stats?.impressionsGrowth ?? 0).toFixed(1)}%`, up: (stats?.impressionsGrowth ?? 0) >= 0, icon: <ShareIcon size={18} /> },
   ];
 
-  // Prepare growth chart dataset
-  const timeSeriesValues = timeSeries.length > 0 ? timeSeries.map((t) => t.value) : [100, 120, 115, 140, 138, 160];
+  // Prepare growth chart dataset (normalize single point to avoid division by zero)
+  const rawSeries = timeSeries.length > 0 ? timeSeries.map((t) => t.value) : [0, 0];
+  const timeSeriesValues = rawSeries.length === 1 ? [rawSeries[0]!, rawSeries[0]!] : rawSeries;
   const maxVal = Math.max(...timeSeriesValues) || 1;
   const minVal = Math.min(...timeSeriesValues);
   const range = maxVal - minVal || 1;
@@ -294,7 +315,7 @@ export default function DashboardPage() {
               </span>
               <span style={{ fontSize: 14, color: "var(--text-primary)" }}>You are viewing demo data. Connect a social account to see your real metrics!</span>
             </div>
-            <a href="/dashboard/accounts" className="btn btn-primary btn-sm" style={{ padding: "6px 12px", fontSize: 12 }}>Connect Account</a>
+            <Link href="/dashboard/accounts" className="btn btn-primary btn-sm" style={{ padding: "6px 12px", fontSize: 12 }}>Connect Account</Link>
           </div>
         )}
       </div>
@@ -302,13 +323,13 @@ export default function DashboardPage() {
       {/* Quick Actions */}
       <div className="animate-fade-in-up stagger-1" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 24 }}>
         {quickActions.map((a) => (
-          <a key={a.label} href={a.href} className="glass-card" style={{
+          <Link key={a.label} href={a.href} className="glass-card" style={{
             padding: "10px 18px", display: "flex", alignItems: "center", gap: 8,
             textDecoration: "none", color: "var(--text-primary)", fontSize: 13, fontWeight: 500,
           }}>
             <span style={{ color: a.color }}>{a.icon}</span>
             {a.label}
-          </a>
+          </Link>
         ))}
       </div>
 
@@ -355,7 +376,7 @@ export default function DashboardPage() {
               {([7, 30, 90] as const).map((p) => (
                 <button
                   key={p}
-                  onClick={() => setDays(p)}
+                  onClick={() => void handleDaysChange(p)}
                   className={`btn btn-sm ${days === p ? "btn-primary" : "btn-ghost"}`}
                   style={{ fontSize: 11, padding: "4px 10px" }}
                 >
@@ -399,9 +420,9 @@ export default function DashboardPage() {
         <div className="card animate-fade-in-up stagger-4">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
             <h3 style={{ fontSize: 15, fontWeight: 600 }}>Accounts</h3>
-            <a href="/dashboard/accounts" className="btn btn-ghost btn-sm" style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 4 }}>
+            <Link href="/dashboard/accounts" className="btn btn-ghost btn-sm" style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 4 }}>
               <PlusIcon size={14} /> Add
-            </a>
+            </Link>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -443,7 +464,7 @@ export default function DashboardPage() {
       <div className="card animate-fade-in-up stagger-5" style={{ marginTop: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <h3 style={{ fontSize: 15, fontWeight: 600 }}>Recent Posts</h3>
-          <a href="/dashboard/compose" className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>View All</a>
+          <Link href="/dashboard/compose" className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>View All</Link>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
@@ -486,9 +507,9 @@ export default function DashboardPage() {
                     <CalendarIcon size={12} />
                     {post.scheduledAt ? new Date(post.scheduledAt).toLocaleDateString() : new Date(post.createdAt).toLocaleDateString()}
                   </span>
-                  <a href={`/dashboard/compose?edit=${post.id}`} style={{ color: "var(--text-secondary)", fontWeight: 500, textDecoration: "none" }}>
+                  <Link href={`/dashboard/compose?edit=${post.id}`} style={{ color: "var(--text-secondary)", fontWeight: 500, textDecoration: "none" }}>
                     {post.status === "PUBLISHED" ? "View Details" : "Edit Post"} →
-                  </a>
+                  </Link>
                 </div>
               </div>
             ))

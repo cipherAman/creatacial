@@ -16,7 +16,17 @@ import { prisma } from "@/lib/prisma";
 import { enqueuePublishBatch, enqueueAnalytics } from "@/lib/queues";
 import { getProvider } from "@/lib/providers/index";
 import { requireAuth, type GqlContext } from "./context";
-import { LimitExceededError, AuthorizationError } from "@/lib/utils/errors";
+import {
+  AuthorizationError,
+  LimitExceededError,
+  NotFoundError,
+  ValidationError,
+} from "@/lib/utils/errors";
+import { validateEmail } from "@/lib/utils/validators";
+import type { PostStatus, Role } from "@/generated/prisma/client";
+
+const ALLOWED_CREATE_POST_STATUSES = new Set(["DRAFT", "SCHEDULED", "QUEUED", "PUBLISHED"]);
+const ALLOWED_INVITE_ROLES = new Set<Role>(["OWNER", "ADMIN", "EDITOR", "MEMBER", "VIEWER"]);
 
 export const schema = createSchema<GqlContext>({
   typeDefs: /* GraphQL */ `
@@ -252,6 +262,7 @@ export const schema = createSchema<GqlContext>({
         const profile = await AuthService.getProfile(user.id);
         return {
           ...profile,
+          createdAt: profile.createdAt.toISOString(),
           accountCount: profile._count.accounts,
           postCount: profile._count.posts,
           workspaceCount: profile._count.workspaces,
@@ -275,10 +286,11 @@ export const schema = createSchema<GqlContext>({
 
       notifications: async (_root, args: { unreadOnly?: boolean; limit?: number }, ctx) => {
         const { user } = requireAuth(ctx);
-        return NotificationService.getForUser(user.id, {
+        const items = await NotificationService.getForUser(user.id, {
           unreadOnly: args.unreadOnly ?? false,
           limit: args.limit ?? 20,
         });
+        return items.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() }));
       },
 
       unreadNotificationCount: async (_root, _args, ctx) => {
@@ -288,12 +300,18 @@ export const schema = createSchema<GqlContext>({
 
       aiChats: async (_root, _args, ctx) => {
         const { user } = requireAuth(ctx);
-        return AiService.getUserChats(user.id);
+        const chats = await AiService.getUserChats(user.id);
+        return chats.map((c) => ({
+          ...c,
+          createdAt: c.createdAt.toISOString(),
+          updatedAt: c.updatedAt.toISOString(),
+        }));
       },
 
       aiChatMessages: async (_root, args: { chatId: string }, ctx) => {
-        requireAuth(ctx);
-        return AiService.getChatMessages(args.chatId);
+        const { user } = requireAuth(ctx);
+        const messages = await AiService.getChatMessages(args.chatId, user.id);
+        return messages.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() }));
       },
 
       aiSuggestions: async (_root, _args, ctx) => {
@@ -303,7 +321,17 @@ export const schema = createSchema<GqlContext>({
 
       workspaces: async (_root, _args, ctx) => {
         const { user } = requireAuth(ctx);
-        return WorkspaceService.getUserWorkspaces(user.id);
+        const memberships = await WorkspaceService.getUserWorkspaces(user.id);
+        return memberships.map((m) => ({
+          id: m.id,
+          role: m.role,
+          workspace: {
+            id: m.workspace.id,
+            name: m.workspace.name,
+            slug: m.workspace.slug,
+            memberCount: m.workspace._count.members,
+          },
+        }));
       },
 
       plans: () => BillingService.getPlans(),
@@ -448,12 +476,20 @@ export const schema = createSchema<GqlContext>({
     Mutation: {
       register: async (_root, args: { email: string; password: string; name: string }) => {
         const result = await AuthService.register(args);
-        return { user: result.user, token: result.session.token, expiresAt: result.session.expiresAt.toISOString() };
+        return {
+          user: { ...result.user, createdAt: result.user.createdAt.toISOString() },
+          token: result.session.token,
+          expiresAt: result.session.expiresAt.toISOString(),
+        };
       },
 
       login: async (_root, args: { email: string; password: string }) => {
         const result = await AuthService.login(args);
-        return { user: result.user, token: result.session.token, expiresAt: result.session.expiresAt.toISOString() };
+        return {
+          user: { ...result.user, createdAt: result.user.createdAt.toISOString() },
+          token: result.session.token,
+          expiresAt: result.session.expiresAt.toISOString(),
+        };
       },
 
       logout: async (_root, _args, ctx) => {
@@ -464,7 +500,8 @@ export const schema = createSchema<GqlContext>({
 
       updateProfile: async (_root, args: { name?: string; avatarUrl?: string }, ctx) => {
         const { user } = requireAuth(ctx);
-        return AuthService.updateProfile(user.id, args);
+        const updated = await AuthService.updateProfile(user.id, args);
+        return { ...updated, createdAt: updated.createdAt.toISOString() };
       },
 
       updatePassword: async (_root, args: { currentPassword: string; newPassword: string }, ctx) => {
@@ -516,7 +553,13 @@ export const schema = createSchema<GqlContext>({
 
       createWorkspace: async (_root, args: { name: string }, ctx) => {
         const { user } = requireAuth(ctx);
-        return WorkspaceService.create(user.id, args.name);
+        const ws = await WorkspaceService.create(user.id, args.name);
+        return {
+          id: ws.id,
+          name: ws.name,
+          slug: ws.slug,
+          memberCount: ws._count.members,
+        };
       },
 
       disconnectSocialAccount: async (_root, args: { accountId: string }, ctx) => {
@@ -562,14 +605,58 @@ export const schema = createSchema<GqlContext>({
       ) => {
         const { user } = requireAuth(ctx);
         const { input } = args;
-        const initialStatus = input.scheduledAt
-          ? "SCHEDULED"
-          : (input.status === "PUBLISHED" || input.status === "QUEUED" ? "QUEUED" : (input.status || "DRAFT"));
+
+        if (input.status && !ALLOWED_CREATE_POST_STATUSES.has(input.status)) {
+          throw new ValidationError(`Invalid post status: ${input.status}`);
+        }
+
+        let scheduledDate: Date | null = null;
+        if (input.scheduledAt) {
+          scheduledDate = new Date(input.scheduledAt);
+          if (Number.isNaN(scheduledDate.getTime())) {
+            throw new ValidationError("Invalid scheduledAt timestamp");
+          }
+        }
+
+        let parsedMetadata: Record<string, unknown> | null = null;
+        if (input.metadataJson) {
+          try {
+            parsedMetadata = JSON.parse(input.metadataJson);
+          } catch {
+            throw new ValidationError("metadataJson must be valid JSON");
+          }
+        }
+
+        const initialStatus: PostStatus =
+          input.status === "DRAFT"
+            ? "DRAFT"
+            : scheduledDate
+              ? "SCHEDULED"
+              : input.status === "PUBLISHED" || input.status === "QUEUED"
+                ? "QUEUED"
+                : "DRAFT";
+
+        const uniqueAccountIds = Array.from(new Set(input.platformAccountIds));
+        if ((initialStatus === "QUEUED" || initialStatus === "SCHEDULED") && uniqueAccountIds.length === 0) {
+          throw new ValidationError("Select at least one connected social account to publish or schedule");
+        }
 
         const workspaceId = await WorkspaceService.getOrCreateDefaultWorkspace(user.id);
-        const isWithinLimit = await BillingService.checkLimit(workspaceId, "posts");
+        const [isWithinLimit, ownedAccounts] = await Promise.all([
+          BillingService.checkLimit(workspaceId, "posts"),
+          uniqueAccountIds.length > 0
+            ? prisma.socialAccount.findMany({
+                where: { id: { in: uniqueAccountIds }, userId: user.id, isActive: true },
+                select: { id: true },
+              })
+            : Promise.resolve([]),
+        ]);
+
         if (!isWithinLimit) {
           throw new LimitExceededError("You have reached the monthly post limit allowed by your plan.");
+        }
+        if (ownedAccounts.length !== uniqueAccountIds.length) {
+          throw new AuthorizationError("One or more selected social accounts are invalid or inactive");
         }
 
         const post = await prisma.post.create({
@@ -578,46 +665,59 @@ export const schema = createSchema<GqlContext>({
             workspaceId,
             content: input.content,
             title: input.title || null,
-            metadata: input.metadataJson ? JSON.parse(input.metadataJson) : null,
-            status: initialStatus as any,
-            scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
+            metadata: parsedMetadata as any,
+            status: initialStatus,
+            scheduledAt: initialStatus === "SCHEDULED" ? scheduledDate : null,
             mediaIds: input.mediaUrls ?? [],
             platforms: {
-              create: input.platformAccountIds.map((accountId) => ({
+              create: uniqueAccountIds.map((accountId) => ({
                 accountId,
-                status: initialStatus as any,
+                status: initialStatus,
               })),
             },
-            tags: input.tags && input.tags.length > 0 ? {
-              connectOrCreate: input.tags.map((tag) => ({
-                where: { name: tag },
-                create: { name: tag },
-              })),
-            } : undefined,
+            tags:
+              input.tags && input.tags.length > 0
+                ? {
+                    connectOrCreate: input.tags.map((tag) => ({
+                      where: { name: tag },
+                      create: { name: tag },
+                    })),
+                  }
+                : undefined,
           },
           include: {
             platforms: { include: { account: { select: { platform: true, username: true } } } },
           },
-        }) as any;
+        });
 
         // Enqueue publish jobs in a single batch (immediate or delayed for scheduled posts)
-        const shouldPublishNow = initialStatus === "PUBLISHED" || initialStatus === "QUEUED";
-        const isScheduled = initialStatus === "SCHEDULED" && Boolean(post.scheduledAt);
-        if ((shouldPublishNow || isScheduled) && post.platforms.length > 0) {
+        const shouldEnqueue = initialStatus === "QUEUED" || (initialStatus === "SCHEDULED" && Boolean(post.scheduledAt));
+        if (shouldEnqueue && post.platforms.length > 0) {
           const delay =
-            isScheduled && post.scheduledAt
+            initialStatus === "SCHEDULED" && post.scheduledAt
               ? Math.max(0, post.scheduledAt.getTime() - Date.now())
               : undefined;
-          await enqueuePublishBatch(
-            (post.platforms as any[]).map((pp) => ({
-              postId: post.id,
-              postPlatformId: pp.id,
-              accountId: pp.accountId,
-              content: post.content,
-              mediaUrls: post.mediaIds,
-            })),
-            delay
-          );
+          try {
+            await enqueuePublishBatch(
+              post.platforms.map((pp) => ({
+                postId: post.id,
+                postPlatformId: pp.id,
+                accountId: pp.accountId,
+                content: post.content,
+                mediaUrls: post.mediaIds,
+              })),
+              delay
+            );
+          } catch (enqueueErr) {
+            await prisma.$transaction([
+              prisma.post.update({ where: { id: post.id }, data: { status: "FAILED" } }),
+              prisma.postPlatform.updateMany({
+                where: { postId: post.id },
+                data: { status: "FAILED", error: "Failed to enqueue publish job" },
+              }),
+            ]).catch(() => {});
+            throw enqueueErr;
+          }
         }
 
         return {
@@ -625,7 +725,7 @@ export const schema = createSchema<GqlContext>({
           createdAt: post.createdAt.toISOString(),
           scheduledAt: post.scheduledAt?.toISOString() ?? null,
           publishedAt: post.publishedAt?.toISOString() ?? null,
-          platforms: (post.platforms as any[]).map((pp: any) => ({
+          platforms: post.platforms.map((pp) => ({
             id: pp.id,
             platform: pp.account.platform,
             username: pp.account.username,
@@ -640,7 +740,7 @@ export const schema = createSchema<GqlContext>({
       deletePost: async (_root, args: { id: string }, ctx) => {
         const { user } = requireAuth(ctx);
         const post = await prisma.post.findFirst({ where: { id: args.id, userId: user.id } });
-        if (!post) throw new Error("Post not found");
+        if (!post) throw new NotFoundError("Post", args.id);
         await prisma.post.delete({ where: { id: args.id } });
         return true;
       },
@@ -650,6 +750,7 @@ export const schema = createSchema<GqlContext>({
         await MediaService.delete(user.id, args.id);
         return true;
       },
+
       deleteAiChat: async (_root, args: { chatId: string }, ctx) => {
         const { user } = requireAuth(ctx);
         const chat = await prisma.aiChat.findUnique({
@@ -665,27 +766,35 @@ export const schema = createSchema<GqlContext>({
 
       inviteWorkspaceMember: async (_root, args: { email: string; role: string }, ctx) => {
         const { user } = requireAuth(ctx);
+        const email = validateEmail(args.email);
+        const role = args.role as Role;
+        if (!ALLOWED_INVITE_ROLES.has(role)) {
+          throw new ValidationError(`Invalid workspace role: ${args.role}`);
+        }
+
         const workspaceId = await WorkspaceService.getOrCreateDefaultWorkspace(user.id);
+        await WorkspaceService.assertCanManageMembers(workspaceId, user.id, role);
 
-        let targetUser = await prisma.user.findUnique({ where: { email: args.email } });
-        if (!targetUser) {
-          targetUser = await prisma.user.create({
+        const [existingUser, workspace] = await Promise.all([
+          prisma.user.findUnique({ where: { email } }),
+          prisma.workspace.findUnique({ where: { id: workspaceId }, select: { name: true } }),
+        ]);
+
+        const targetUser =
+          existingUser ??
+          (await prisma.user.create({
             data: {
-              email: args.email,
-              name: args.email.split("@")[0] || "Invited Member",
+              email,
+              name: email.split("@")[0] || "Invited Member",
               emailVerified: false,
-            }
-          });
-        }
+            },
+          }));
 
-        const member = await WorkspaceService.addMember(workspaceId, user.id, targetUser.id, args.role as any);
+        const member = await WorkspaceService.addMember(workspaceId, user.id, targetUser.id, role);
 
-        const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId } });
-        try {
-          await EmailService.sendWorkspaceInvite(args.email, workspace?.name || "Workspace", args.role);
-        } catch (err) {
+        EmailService.sendWorkspaceInvite(email, workspace?.name || "Workspace", role).catch((err) => {
           console.error("Failed to send workspace invite email", err);
-        }
+        });
 
         return {
           id: member.id,

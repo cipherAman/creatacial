@@ -2,6 +2,7 @@
 
 import {
   BaseSocialProvider,
+  safeExpiresAt,
   type SocialPost,
   type PublishResult,
   type ProfileData,
@@ -103,7 +104,7 @@ export class YouTubeProvider extends BaseSocialProvider {
   }
 
   async deletePost(accessToken: string, postId: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/videos?id=${postId}`, {
+    const res = await fetch(`${API_BASE}/videos?id=${encodeURIComponent(postId)}`, {
       method: "DELETE",
       headers: this._headers(accessToken),
     });
@@ -145,7 +146,7 @@ export class YouTubeProvider extends BaseSocialProvider {
 
   async getPostMetrics(accessToken: string, postId: string): Promise<PostMetrics> {
     const res = await fetch(
-      `${API_BASE}/videos?part=statistics&id=${postId}`,
+      `${API_BASE}/videos?part=statistics&id=${encodeURIComponent(postId)}`,
       { headers: this._headers(accessToken) }
     );
     if (!res.ok) throw new PlatformError("YouTube", "Metrics fetch failed");
@@ -175,14 +176,14 @@ export class YouTubeProvider extends BaseSocialProvider {
     const data = await res.json();
     return {
       accessToken: data.access_token,
-      expiresAt: new Date(Date.now() + data.expires_in * 1000),
+      expiresAt: safeExpiresAt(data.expires_in, 3600),
     };
   }
 
-  getAuthUrl(state: string): string {
+  getAuthUrl(state: string, redirectUri?: string): string {
     const params = new URLSearchParams({
       client_id: this.clientId,
-      redirect_uri: this.redirectUri,
+      redirect_uri: redirectUri ?? this.redirectUri,
       response_type: "code",
       scope: "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/yt-analytics.readonly",
       access_type: "offline",
@@ -192,7 +193,7 @@ export class YouTubeProvider extends BaseSocialProvider {
     return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   }
 
-  async exchangeCode(code: string) {
+  async exchangeCode(code: string, redirectUri?: string) {
     const res = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -201,7 +202,7 @@ export class YouTubeProvider extends BaseSocialProvider {
         code,
         client_id: this.clientId,
         client_secret: this.clientSecret,
-        redirect_uri: this.redirectUri,
+        redirect_uri: redirectUri ?? this.redirectUri,
       }),
     });
     if (!res.ok) throw new PlatformError("YouTube", "Code exchange failed");
@@ -210,7 +211,7 @@ export class YouTubeProvider extends BaseSocialProvider {
     return {
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
-      expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
+      expiresAt: safeExpiresAt(tokens.expires_in, 3600),
       profile,
     };
   }

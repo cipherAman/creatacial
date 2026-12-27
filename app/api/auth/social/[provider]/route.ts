@@ -4,6 +4,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getProvider } from "@/lib/providers/index";
+import { authenticateRequest, extractToken } from "@/lib/middleware/auth-guard";
 import type { Platform } from "@/generated/prisma/client";
 import { randomBytes } from "crypto";
 
@@ -14,6 +15,23 @@ const SUPPORTED: Record<string, Platform> = {
   linkedin: "LINKEDIN",
   facebook: "FACEBOOK",
 };
+
+function hasPlatformCredentials(platform: Platform): boolean {
+  switch (platform) {
+    case "THREADS":
+      return Boolean(process.env.THREADS_CLIENT_ID);
+    case "INSTAGRAM":
+      return Boolean(process.env.INSTAGRAM_CLIENT_ID);
+    case "YOUTUBE":
+      return Boolean(process.env.YOUTUBE_CLIENT_ID);
+    case "LINKEDIN":
+      return Boolean(process.env.LINKEDIN_CLIENT_ID);
+    case "FACEBOOK":
+      return Boolean(process.env.FACEBOOK_APP_ID);
+    default:
+      return false;
+  }
+}
 
 export async function GET(
   request: NextRequest,
@@ -26,62 +44,47 @@ export async function GET(
     return NextResponse.json({ error: `Unsupported provider: ${slug}` }, { status: 400 });
   }
 
+  const token = extractToken(request as unknown as Request);
+  const auth = token ? await authenticateRequest(token).catch(() => null) : null;
+  if (!auth) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
   try {
     const provider = getProvider(platform);
     let origin = new URL(request.url).origin;
-    // Meta strictly requires HTTPS for Instagram redirect URIs, even on localhost.
     if (slug === "instagram" && origin.startsWith("http://localhost")) {
       origin = origin.replace("http://", "https://");
     }
-    provider.setRedirectUri(`${origin}/api/auth/social/${slug}/callback`);
+    const redirectUri = `${origin}/api/auth/social/${slug}/callback`;
     const state = randomBytes(32).toString("hex");
+    const isMock = !hasPlatformCredentials(platform);
 
-    const isMock = (platform === "THREADS" && !process.env.THREADS_CLIENT_ID) ||
-      (platform === "INSTAGRAM" && !process.env.INSTAGRAM_CLIENT_ID) ||
-      (platform === "YOUTUBE" && !process.env.YOUTUBE_CLIENT_ID) ||
-      (platform === "LINKEDIN" && !process.env.LINKEDIN_CLIENT_ID) ||
-      (platform === "FACEBOOK" && !process.env.FACEBOOK_APP_ID);
-
-    if (isMock) {
-      const callbackUrl = new URL(`/api/auth/social/${slug}/callback`, request.url);
-      callbackUrl.searchParams.set("state", state);
-      callbackUrl.searchParams.set("code", "mock_code");
-
-      const res = NextResponse.redirect(callbackUrl);
-      res.cookies.set("oauth_state", state, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 600, // 10 minutes
-        path: "/",
-      });
-      res.cookies.set("oauth_platform", slug, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 600,
-        path: "/",
-      });
-
-      return res;
+    if (isMock && process.env.NODE_ENV === "production") {
+      return NextResponse.redirect(
+        new URL(`/dashboard/accounts?error=provider_not_configured`, request.url)
+      );
     }
 
-    const authUrl = provider.getAuthUrl(state);
-    const res = NextResponse.redirect(authUrl);
-    res.cookies.set("oauth_state", state, {
+    const destination = isMock
+      ? (() => {
+          const callbackUrl = new URL(`/api/auth/social/${slug}/callback`, request.url);
+          callbackUrl.searchParams.set("state", state);
+          callbackUrl.searchParams.set("code", "mock_code");
+          return callbackUrl.toString();
+        })()
+      : provider.getAuthUrl(state, redirectUri);
+
+    const res = NextResponse.redirect(destination);
+    const cookieOpts = {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      sameSite: "lax" as const,
       maxAge: 600,
       path: "/",
-    });
-    res.cookies.set("oauth_platform", slug, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 600,
-      path: "/",
-    });
+    };
+    res.cookies.set("oauth_state", state, cookieOpts);
+    res.cookies.set("oauth_platform", slug, cookieOpts);
 
     return res;
   } catch (error) {

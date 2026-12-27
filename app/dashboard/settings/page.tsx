@@ -109,7 +109,17 @@ export default function SettingsPage() {
           }
         }
       `, { name, avatarUrl });
-      setProfile((prev) => prev ? { ...prev, name: data.updateProfile.name, avatarUrl: data.updateProfile.avatarUrl } : null);
+      setProfile((prev) => {
+        const updated = prev ? { ...prev, name: data.updateProfile.name, avatarUrl: data.updateProfile.avatarUrl } : null;
+        if (updated) {
+          try {
+            localStorage.setItem("cached_user_profile", JSON.stringify(updated));
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return updated;
+      });
       setSuccess(true);
       setTimeout(() => setSuccess(false), 5000);
     } catch (err: any) {
@@ -255,9 +265,7 @@ export default function SettingsPage() {
                 padding: "10px 16px",
                 borderRadius: "var(--radius-md)",
                 cursor: "pointer",
-                background: activeTab === item ? "rgba(99, 102, 241, 0.15)" : "transparent",
                 border: "none",
-                color: activeTab === item ? "var(--primary-400)" : "var(--text-secondary)"
               }}
             >
               {item}
@@ -426,7 +434,7 @@ export default function SettingsPage() {
           {/* TAB 3: BILLING */}
           {activeTab === "Billing" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-              <div style={{ background: "rgba(255,255,255,0.03)", padding: 20, borderRadius: "var(--radius-lg)", border: "1px solid var(--border)" }}>
+              <div style={{ background: "var(--bg-hover)", padding: 20, borderRadius: "var(--radius-lg)", border: "1px solid var(--border)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                   <div>
                     <div style={{ fontSize: 13, color: "var(--text-muted)" }}>CURRENT PLAN</div>
@@ -441,7 +449,7 @@ export default function SettingsPage() {
 
               <div>
                 <h4 style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>Available Plans</h4>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
                   <div style={{ border: "1px solid var(--border)", padding: 16, borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 14 }}>Creator Pro</div>
@@ -483,12 +491,13 @@ export default function SettingsPage() {
                 Invite teammates to collaborate on drafting and managing your posts.
               </p>
 
-              <form onSubmit={handleInviteMember} style={{ display: "flex", gap: 10, alignItems: "flex-end", marginBottom: 10 }}>
-                <div style={{ flex: 1 }}>
+              <form onSubmit={handleInviteMember} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", marginBottom: 10 }}>
+                <div style={{ flex: "1 1 220px" }}>
                   <label className="input-label" htmlFor="invite-email">Teammate Email</label>
                   <input
                     id="invite-email"
                     type="email"
+                    required
                     className="input dashed-zone"
                     placeholder="teammate@company.com"
                     value={inviteEmail}
@@ -502,13 +511,13 @@ export default function SettingsPage() {
                     className="input dashed-zone"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value)}
-                    style={{ width: 120, height: 38 }}
+                    style={{ width: 120, height: 42 }}
                   >
                     <option value="MEMBER">Member</option>
                     <option value="ADMIN">Admin</option>
                   </select>
                 </div>
-                <button type="submit" className="btn btn-primary" style={{ height: 38 }}>
+                <button type="submit" className="btn btn-primary" style={{ height: 42 }}>
                   Send Invite
                 </button>
               </form>
@@ -518,7 +527,7 @@ export default function SettingsPage() {
                 <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius-md)", overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 400 }}>
                     <thead>
-                      <tr style={{ background: "rgba(255,255,255,0.02)", borderBottom: "1px solid var(--border)", textAlign: "left" }}>
+                      <tr style={{ background: "var(--bg-hover)", borderBottom: "1px solid var(--border)", textAlign: "left" }}>
                         <th style={{ padding: 12 }}>Name / Email</th>
                         <th style={{ padding: 12 }}>Role</th>
                         <th style={{ padding: 12 }}>Status</th>
@@ -553,8 +562,8 @@ export default function SettingsPage() {
                 API Keys allow external developers or automations to programmatically publish contents via your workspace.
               </p>
 
-              <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
-                <div style={{ flex: 1 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
+                <div style={{ flex: "1 1 220px" }}>
                   <label className="input-label" htmlFor="key-name">Key Name</label>
                   <input
                     id="key-name"
@@ -565,7 +574,7 @@ export default function SettingsPage() {
                     onChange={(e) => setNewKeyName(e.target.value)}
                   />
                 </div>
-                <button onClick={handleGenerateApiKey} className="btn btn-primary" style={{ height: 38 }}>
+                <button onClick={handleGenerateApiKey} className="btn btn-primary" style={{ height: 42 }}>
                   Generate Key
                 </button>
               </div>
@@ -579,10 +588,10 @@ export default function SettingsPage() {
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     {apiKeys.map((key) => (
-                      <div key={key.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid var(--border)", padding: 14, borderRadius: "var(--radius-md)", background: "rgba(255,255,255,0.01)" }}>
+                      <div key={key.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid var(--border)", padding: 14, borderRadius: "var(--radius-md)", background: "var(--bg-hover)" }}>
                         <div>
                           <div style={{ fontWeight: 500, fontSize: 13 }}>{key.name}</div>
-                          <code style={{ fontSize: 12, background: "rgba(255,255,255,0.05)", padding: "2px 6px", borderRadius: 4, display: "inline-block", marginTop: 4 }}>{key.key}</code>
+                          <code style={{ fontSize: 12, background: "var(--bg-surface)", border: "1px solid var(--border)", padding: "2px 6px", borderRadius: 4, display: "inline-block", marginTop: 4 }}>{key.key}</code>
                           <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>Created on {key.createdAt}</div>
                         </div>
                         <button onClick={() => handleRevokeKey(key.id)} className="btn" style={{ background: "rgba(239,68,68,0.15)", color: "var(--error)", border: "none", fontSize: 12, padding: "6px 12px", cursor: "pointer", borderRadius: "var(--radius-md)" }}>
@@ -604,6 +613,7 @@ export default function SettingsPage() {
                 <input
                   id="curr-pwd"
                   type="password"
+                  required
                   className="input dashed-zone"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
@@ -616,6 +626,8 @@ export default function SettingsPage() {
                 <input
                   id="new-pwd"
                   type="password"
+                  required
+                  minLength={8}
                   className="input dashed-zone"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -628,6 +640,8 @@ export default function SettingsPage() {
                 <input
                   id="confirm-pwd"
                   type="password"
+                  required
+                  minLength={8}
                   className="input dashed-zone"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}

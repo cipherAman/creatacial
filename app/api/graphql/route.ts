@@ -13,15 +13,17 @@ const yoga = createYoga({
   graphqlEndpoint: "/api/graphql",
   fetchAPI: { Response },
   maskedErrors: {
-    maskError(error: any, message: string, isDev?: boolean) {
-      const originalError = error?.originalError || error;
+    maskError(error: unknown, _message: string, isDev?: boolean) {
+      const gqlErr = error instanceof GraphQLError ? error : null;
+      const originalError = gqlErr?.originalError ?? error;
+
       if (originalError instanceof AppError) {
         return new GraphQLError(originalError.message, {
-          nodes: error?.nodes,
-          source: error?.source,
-          positions: error?.positions,
-          path: error?.path,
-          originalError: originalError,
+          nodes: gqlErr?.nodes,
+          source: gqlErr?.source,
+          positions: gqlErr?.positions,
+          path: gqlErr?.path,
+          originalError,
           extensions: {
             code: originalError.code,
             statusCode: originalError.statusCode,
@@ -29,18 +31,22 @@ const yoga = createYoga({
           },
         });
       }
-      if (error instanceof GraphQLError) {
-        return error;
+
+      // Pass through native GraphQL validation/syntax errors (no wrapped originalError)
+      if (gqlErr && !gqlErr.originalError) {
+        return gqlErr;
       }
-      return isDev ? error : new GraphQLError("Unexpected error.", {
-        nodes: error?.nodes,
-        source: error?.source,
-        positions: error?.positions,
-        path: error?.path,
-        originalError: error,
-      });
-    }
-  }
+
+      return isDev && gqlErr
+        ? gqlErr
+        : new GraphQLError("Unexpected error.", {
+            nodes: gqlErr?.nodes,
+            source: gqlErr?.source,
+            positions: gqlErr?.positions,
+            path: gqlErr?.path,
+          });
+    },
+  },
 });
 
 export async function GET(request: Request) {

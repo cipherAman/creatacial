@@ -34,7 +34,7 @@ export default function AccountsPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const fetchAccounts = useCallback(async (bypassCache = false) => {
+  const fetchAccounts = useCallback(async (bypassCache = false, signal?: AbortSignal) => {
     try {
       const data = await gql<{ socialAccounts: SocialAccount[] }>(
         `query GetSocialAccounts($noCache: Boolean) {
@@ -42,41 +42,60 @@ export default function AccountsPage() {
              id platform username displayName avatarUrl isActive connectedAt postCount followers
            }
          }`,
-        { noCache: bypassCache }
+        { noCache: bypassCache },
+        { signal }
       );
       setAccounts(data.socialAccounts);
     } catch (err: any) {
-      setError(err.message || "Failed to load accounts");
+      if (err?.name !== "AbortError") {
+        setError(err.message || "Failed to load accounts");
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     const success = searchParams.get("success");
     const errorParam = searchParams.get("error");
 
-    if (success) {
-      const platformName = success.charAt(0).toUpperCase() + success.slice(1);
-      setToast({ type: "success", message: `${platformName} account connected successfully!` });
-      // Clean URL immediately
-      router.replace("/dashboard/accounts", { scroll: false });
-      // Force fresh fetch bypassing Redis cache
-      fetchAccounts(true);
-    } else if (errorParam) {
-      const msg = decodeURIComponent(errorParam).replace(/_/g, " ");
-      setToast({ type: "error", message: `Connection failed: ${msg}` });
-      router.replace("/dashboard/accounts", { scroll: false });
-      fetchAccounts();
-    } else {
-      setTimeout(() => fetchAccounts(), 0);
+    async function init() {
+      if (success) {
+        const platformName = success.charAt(0).toUpperCase() + success.slice(1);
+        router.replace("/dashboard/accounts", { scroll: false });
+        await fetchAccounts(true, controller.signal);
+        if (!controller.signal.aborted) {
+          setToast({ type: "success", message: `${platformName} account connected successfully!` });
+        }
+      } else if (errorParam) {
+        let msg = errorParam;
+        try {
+          msg = decodeURIComponent(errorParam);
+        } catch {
+          // keep raw param
+        }
+        router.replace("/dashboard/accounts", { scroll: false });
+        await fetchAccounts(false, controller.signal);
+        if (!controller.signal.aborted) {
+          setToast({ type: "error", message: `Connection failed: ${msg.replace(/_/g, " ")}` });
+        }
+      } else {
+        await fetchAccounts(false, controller.signal);
+      }
     }
 
-    if (toast) {
-      const t = setTimeout(() => setToast(null), 5000);
-      return () => clearTimeout(t);
-    }
-  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+    void init();
+    return () => controller.abort();
+  }, [searchParams, router, fetchAccounts]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
 
   const handleConnect = (slug: string) => {
@@ -95,7 +114,7 @@ export default function AccountsPage() {
       `, { accountId });
       await fetchAccounts();
     } catch (err: any) {
-      alert(err.message || "Failed to disconnect account");
+      setToast({ type: "error", message: err.message || "Failed to disconnect account" });
     } finally {
       setActionLoading(null);
     }

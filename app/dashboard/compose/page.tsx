@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { ComposeIcon, ThreadsIcon, InstagramIcon, YoutubeIcon, LinkedInIcon, FacebookIcon, SparklesIcon, CalendarIcon, ImageIcon } from "@/components/icons";
 import { gql } from "@/lib/graphql-client";
@@ -40,8 +41,12 @@ export default function ComposePage() {
   const [success, setSuccess] = useState(false);
   const [mediaUrls, setMediaUrls] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [realAccounts, setRealAccounts] = useState<SocialAccount[]>([]);
   const [isSandbox, setIsSandbox] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const isVideoUrl = (url: string) =>
+    /\.(mp4|mov|webm|mkv|m4v)(\?.*)?$/i.test(url) || url.includes("video/upload") || url.includes("/video");
 
   // YouTube specific fields states
   const [videoTitle, setVideoTitle] = useState("");
@@ -83,11 +88,10 @@ export default function ComposePage() {
     }
   };
 
-  useEffect(() => {
-    if (showMediaModal) {
-      fetchLibraryAssets();
-    }
-  }, [showMediaModal]);
+  const openMediaModal = () => {
+    setShowMediaModal(true);
+    void fetchLibraryAssets();
+  };
 
   // AI Assistant states
   const [showAiHelper, setShowAiHelper] = useState(false);
@@ -201,6 +205,7 @@ export default function ComposePage() {
         setUploading(false);
       }
     }
+    e.target.value = "";
   };
 
   useEffect(() => {
@@ -219,6 +224,7 @@ export default function ComposePage() {
           }
         `);
         setAccounts(data.socialAccounts);
+        setRealAccounts(data.socialAccounts);
         
         let hasPreselected = false;
 
@@ -290,7 +296,7 @@ export default function ComposePage() {
   };
 
   const handlePublish = async (status: "PUBLISHED" | "DRAFT") => {
-    if (!content.trim() || selectedAccounts.length === 0) return;
+    if ((!content.trim() && mediaUrls.length === 0) || selectedAccounts.length === 0) return;
     setSubmitting(true);
     setError("");
     setSuccess(false);
@@ -298,6 +304,12 @@ export default function ComposePage() {
     const isYouTubeSelected = accounts
       .filter((a) => selectedAccounts.includes(a.id))
       .some((a) => a.platform === "YOUTUBE");
+
+    if (scheduling && !scheduledDate) {
+      setError("Please select a scheduled date and time.");
+      setSubmitting(false);
+      return;
+    }
 
     if (scheduling && scheduledDate) {
       const selectedTime = new Date(scheduledDate).getTime();
@@ -309,7 +321,7 @@ export default function ComposePage() {
     }
 
     if (isYouTubeSelected) {
-      const hasVideo = mediaUrls.some(url => url.endsWith(".mp4") || url.includes("video/upload") || url.includes("/video"));
+      const hasVideo = mediaUrls.some(isVideoUrl);
       if (!hasVideo) {
         setError("A video file is required for publishing to YouTube.");
         setSubmitting(false);
@@ -320,6 +332,20 @@ export default function ComposePage() {
         setSubmitting(false);
         return;
       }
+    }
+
+    // Sandbox mode previews locally without persisting dummy posts to the database
+    if (isSandbox) {
+      setSuccess(true);
+      setContent("");
+      setMediaUrls([]);
+      setVideoTitle("");
+      setVideoTags("");
+      setScheduling(false);
+      setScheduledDate("");
+      setSubmitting(false);
+      setTimeout(() => setSuccess(false), 5000);
+      return;
     }
 
     try {
@@ -336,8 +362,8 @@ export default function ComposePage() {
 
       const input: Record<string, any> = {
         content,
-        platformAccountIds: isSandbox ? [] : selectedAccounts,
-        status: status,
+        platformAccountIds: selectedAccounts,
+        status: scheduling ? "SCHEDULED" : status,
         mediaUrls,
         title: isYouTubeSelected ? videoTitle : undefined,
         tags: tagsArray,
@@ -401,10 +427,10 @@ export default function ComposePage() {
           <button
             onClick={() => {
               if (isSandbox) {
-                // Exit sandbox: reload the page to restore real connections
-                window.location.reload();
+                setIsSandbox(false);
+                setAccounts(realAccounts);
+                setSelectedAccounts(realAccounts[0] ? [realAccounts[0].id] : []);
               } else {
-                // Enter sandbox: use mock demo accounts
                 setIsSandbox(true);
                 setAccounts(MOCK_DEMO_ACCOUNTS);
                 setSelectedAccounts(["demo-threads"]);
@@ -421,7 +447,7 @@ export default function ComposePage() {
       {isSandbox && (
         <div className="compose-sandbox-banner" style={{ padding: 14, borderRadius: "var(--radius-md)", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.2)", color: "var(--primary-400)", marginBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <span style={{ fontSize: 13 }}>💡 <strong>Sandbox Mode:</strong> You are previewing the Composer. Connect your social channels under Accounts to publish posts to live platforms.</span>
-          <a href="/dashboard/accounts" className="btn btn-primary" style={{ padding: "6px 12px", fontSize: 11, height: "auto", minHeight: "auto" }}>Connect Real Accounts</a>
+          <Link href="/dashboard/accounts" className="btn btn-primary" style={{ padding: "6px 12px", fontSize: 11, height: "auto", minHeight: "auto" }}>Connect Real Accounts</Link>
         </div>
       )}
 
@@ -444,9 +470,9 @@ export default function ComposePage() {
             You need to connect at least one social media channel to start drafting and scheduling your posts.
           </p>
           <div className="compose-actions-row" style={{ display: "flex", gap: 12, justifyContent: "center" }}>
-            <a href="/dashboard/accounts" className="btn btn-primary" style={{ display: "inline-flex" }}>
+            <Link href="/dashboard/accounts" className="btn btn-primary" style={{ display: "inline-flex" }}>
               Connect Accounts
-            </a>
+            </Link>
             <button
               onClick={() => {
                 setIsSandbox(true);
@@ -770,7 +796,7 @@ export default function ComposePage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowMediaModal(true)}
+                  onClick={openMediaModal}
                   className="btn btn-ghost btn-sm"
                   style={{ display: "flex", alignItems: "center", gap: 6 }}
                 >
