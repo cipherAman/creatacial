@@ -340,18 +340,9 @@ export const schema = createSchema<GqlContext>({
         const { user } = requireAuth(ctx);
         const accounts = await SocialService.getUserAccounts(user.id, args.noCache ?? false);
 
-        // Batch-fetch the latest analytics snapshot for each account to get follower counts
-        const accountIds = accounts.map(a => a.id);
-        const snapshots = accountIds.length > 0
-          ? await prisma.analyticsSnapshot.findMany({
-              where: { accountId: { in: accountIds } },
-              orderBy: { date: "desc" },
-              distinct: ["accountId"],
-              select: { accountId: true, followers: true },
-            })
-          : [];
-        const followerMap = new Map(snapshots.map(s => [s.accountId, s.followers]));
-
+        // GraphQL invokes this field only when selected. Share one lazy lookup
+        // across the entire list, including aliases and fragment selections.
+        let followers: ReturnType<typeof AnalyticsService.getLatestFollowers> | undefined;
         return accounts.map((a) => ({
           ...a,
           connectedAt: typeof a.connectedAt === "string" ? a.connectedAt : a.connectedAt.toISOString(),
@@ -359,7 +350,10 @@ export const schema = createSchema<GqlContext>({
             ? (typeof a.tokenExpiry === "string" ? a.tokenExpiry : a.tokenExpiry.toISOString())
             : null,
           postCount: a._count?.posts ?? 0,
-          followers: followerMap.get(a.id) ?? null,
+          followers: async () => {
+            followers ??= AnalyticsService.getLatestFollowers(user.id);
+            return (await followers).get(a.id) ?? null;
+          },
         }));
       },
 
@@ -716,10 +710,12 @@ export const schema = createSchema<GqlContext>({
                 data: { status: "FAILED", error: "Failed to enqueue publish job" },
               }),
             ]).catch(() => {});
+            await AnalyticsService.invalidatePosts(user.id, uniqueAccountIds);
             throw enqueueErr;
           }
         }
 
+        await AnalyticsService.invalidatePosts(user.id, uniqueAccountIds);
         return {
           ...post,
           createdAt: post.createdAt.toISOString(),
@@ -739,9 +735,13 @@ export const schema = createSchema<GqlContext>({
 
       deletePost: async (_root, args: { id: string }, ctx) => {
         const { user } = requireAuth(ctx);
-        const post = await prisma.post.findFirst({ where: { id: args.id, userId: user.id } });
+        const post = await prisma.post.findFirst({
+          where: { id: args.id, userId: user.id },
+          select: { platforms: { select: { accountId: true } } },
+        });
         if (!post) throw new NotFoundError("Post", args.id);
-        await prisma.post.delete({ where: { id: args.id } });
+        await prisma.post.delete({ where: { id: args.id }, select: { id: true } });
+        await AnalyticsService.invalidatePosts(user.id, post.platforms.map((p) => p.accountId));
         return true;
       },
 

@@ -8,6 +8,7 @@ import {
   YoutubeIcon, LinkedInIcon, FacebookIcon, PlusIcon,
   CalendarIcon, SparklesIcon, ChartIcon,
 } from "@/components/icons";
+import { analyticsRange, filterSeries } from "@/lib/analytics-range";
 import { gql } from "@/lib/graphql-client";
 
 // ─── Platform Metadata Mapping ──────────────────────────
@@ -146,10 +147,11 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [accounts, setAccounts] = useState<SocialAccount[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
-  const [timeSeries, setTimeSeries] = useState<TimeSeriesPoint[]>([]);
+  const [monthSeries, setMonthSeries] = useState<TimeSeriesPoint[]>([]);
+  const [quarterSeries, setQuarterSeries] = useState<TimeSeriesPoint[] | null>(null);
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [loading, setLoading] = useState(true);
-  const [fetchingTimeSeries, setFetchingTimeSeries] = useState(false);
+  const [seriesError, setSeriesError] = useState("");
   const [error, setError] = useState("");
   const [isDemoMode, setIsDemoMode] = useState(false);
 
@@ -217,13 +219,12 @@ export default function DashboardPage() {
           setStats(DEMO_STATS);
           setAccounts(DEMO_ACCOUNTS);
           setPosts(DEMO_POSTS);
-          setTimeSeries(DEMO_TIMESERIES);
           setIsDemoMode(true);
         } else {
           setStats(data.dashboardStats);
           setAccounts(data.socialAccounts);
           setPosts(data.posts);
-          setTimeSeries(data.followerTimeSeries);
+          setMonthSeries(data.followerTimeSeries);
           setIsDemoMode(false);
         }
       } catch (err: any) {
@@ -241,31 +242,25 @@ export default function DashboardPage() {
     return () => controller.abort();
   }, []);
 
-  const handleDaysChange = async (nextDays: 7 | 30 | 90) => {
-    setDays(nextDays);
-    if (isDemoMode) {
-      const len = DEMO_TIMESERIES.length;
-      setTimeSeries(nextDays === 7 ? DEMO_TIMESERIES.slice(len - 2) : DEMO_TIMESERIES);
-      return;
-    }
-    setFetchingTimeSeries(true);
-    try {
-      const data = await gql<{ followerTimeSeries: TimeSeriesPoint[] }>(
-        `query GetTimeSeries($days: Int!) {
-          followerTimeSeries(days: $days) {
-            date
-            value
-          }
-        }`,
-        { days: nextDays }
-      );
-      setTimeSeries(data.followerTimeSeries);
-    } catch (err) {
-      console.error("Failed to load time series data", err);
-    } finally {
-      setFetchingTimeSeries(false);
-    }
-  };
+  // The initial response covers both shorter ranges. Fetch 90 days only on demand.
+  const fetchingTimeSeries = !isDemoMode && days === 90 && quarterSeries === null;
+  useEffect(() => {
+    if (!fetchingTimeSeries) return;
+    const controller = new AbortController();
+    void gql<{ followerTimeSeries: TimeSeriesPoint[] }>(
+      `query GetQuarterSeries { followerTimeSeries(days: 90) { date value } }`,
+      undefined,
+      { signal: controller.signal }
+    ).then((data) => {
+      if (!controller.signal.aborted) setQuarterSeries(data.followerTimeSeries);
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setDays(30);
+        setSeriesError("Couldn’t load 90 days. Showing 30 days instead.");
+      }
+    });
+    return () => controller.abort();
+  }, [fetchingTimeSeries]);
 
   if (loading) {
     return (
@@ -292,11 +287,17 @@ export default function DashboardPage() {
   ];
 
   // Prepare growth chart dataset (normalize single point to avoid division by zero)
+  const timeSeries = isDemoMode
+    ? (days === 7 ? DEMO_TIMESERIES.slice(-2) : DEMO_TIMESERIES)
+    : filterSeries(quarterSeries ?? monthSeries, analyticsRange(days).start);
   const rawSeries = timeSeries.length > 0 ? timeSeries.map((t) => t.value) : [0, 0];
   const timeSeriesValues = rawSeries.length === 1 ? [rawSeries[0]!, rawSeries[0]!] : rawSeries;
   const maxVal = Math.max(...timeSeriesValues) || 1;
   const minVal = Math.min(...timeSeriesValues);
   const range = maxVal - minVal || 1;
+  const chartPoints = timeSeriesValues
+    .map((v, i) => `${(i / (timeSeriesValues.length - 1)) * 600},${180 - ((v - minVal) / range) * 160}`)
+    .join(" ");
 
   return (
     <div>
@@ -369,14 +370,19 @@ export default function DashboardPage() {
             <div>
               <h3 style={{ fontSize: 15, fontWeight: 600 }}>Follower Growth</h3>
               <p style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 2 }}>
-                Last {days} days across all platforms {fetchingTimeSeries && <span style={{ opacity: 0.5, marginLeft: 6 }}>(loading...)</span>}
+                {fetchingTimeSeries ? "Loading 90 days…" : `Last ${days} days across all platforms`}
+                {seriesError && <span role="alert" style={{ display: "block", color: "var(--error)" }}>{seriesError}</span>}
               </p>
             </div>
             <div className="dashboard-chart-actions">
               {([7, 30, 90] as const).map((p) => (
                 <button
                   key={p}
-                  onClick={() => void handleDaysChange(p)}
+                  aria-pressed={days === p}
+                  onClick={() => {
+                    setSeriesError("");
+                    setDays(p);
+                  }}
                   className={`btn btn-sm ${days === p ? "btn-primary" : "btn-ghost"}`}
                   style={{ fontSize: 11, padding: "4px 10px" }}
                 >
@@ -401,12 +407,12 @@ export default function DashboardPage() {
               ))}
               {/* Chart area fill */}
               <polygon
-                points={`0,200 ${timeSeriesValues.map((v, i) => `${(i / (timeSeriesValues.length - 1)) * 600},${200 - ((v - minVal) / range) * 160 - 20}`).join(" ")} 600,200`}
+                points={`0,200 ${chartPoints} 600,200`}
                 fill="url(#chartGrad)"
               />
               {/* Chart line */}
               <polyline
-                points={timeSeriesValues.map((v, i) => `${(i / (timeSeriesValues.length - 1)) * 600},${200 - ((v - minVal) / range) * 160 - 20}`).join(" ")}
+                points={chartPoints}
                 fill="none" stroke="var(--primary-400)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"
               />
               {/* Current point */}

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
 import { encrypt, decrypt } from "@/lib/utils/crypto";
 import { NotFoundError, ConflictError, PlatformError, LimitExceededError } from "@/lib/utils/errors";
+import { AnalyticsService } from "./analytics.service";
 import { AuditService } from "./audit.service";
 import { WorkspaceService } from "./workspace.service";
 import { BillingService } from "./billing.service";
@@ -108,7 +109,7 @@ export class SocialService {
     });
 
     // Invalidate cache
-    await cacheDel(`accounts:${userId}`);
+    await AnalyticsService.invalidateAccount(userId, account.id);
 
     AuditService.log({
       userId,
@@ -127,6 +128,7 @@ export class SocialService {
   static async disconnectAccount(userId: string, accountId: string) {
     const account = await prisma.socialAccount.findFirst({
       where: { id: accountId, userId },
+      select: { id: true, platform: true },
     });
 
     if (!account) throw new NotFoundError("Social Account", accountId);
@@ -134,9 +136,10 @@ export class SocialService {
     await prisma.socialAccount.update({
       where: { id: accountId },
       data: { isActive: false },
+      select: { id: true },
     });
 
-    await cacheDel(`accounts:${userId}`);
+    await AnalyticsService.invalidateAccount(userId, account.id);
 
     AuditService.log({
       userId,
@@ -153,7 +156,7 @@ export class SocialService {
   static async getUserAccounts(userId: string, noCache = false) {
     const cacheKey = `accounts:${userId}`;
     if (!noCache) {
-      const cached = await cacheGet<ReturnType<typeof this._fetchAccounts>>(cacheKey);
+      const cached = await cacheGet<Awaited<ReturnType<typeof this._fetchAccounts>>>(cacheKey);
       if (cached) return cached;
     } else {
       // Invalidate so next call also gets fresh data

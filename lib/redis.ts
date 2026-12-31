@@ -83,9 +83,9 @@ export async function cacheSet(
   }
 }
 
-export async function cacheDel(key: string): Promise<void> {
+export async function cacheDel(key: string, ...others: string[]): Promise<void> {
   try {
-    await withTimeout(redis.del(key), 1000);
+    await withTimeout(redis.del(key, ...others), 1000);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.warn(`[Redis] cacheDel timeout/error for ${key}:`, msg);

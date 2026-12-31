@@ -6,6 +6,7 @@ import {
   ArrowUpIcon, ArrowDownIcon, ThreadsIcon, InstagramIcon,
   YoutubeIcon, LinkedInIcon, FacebookIcon, UsersIcon,
 } from "@/components/icons";
+import { analyticsRange, filterSeries } from "@/lib/analytics-range";
 import { gql } from "@/lib/graphql-client";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -44,6 +45,23 @@ interface AccountAnalytics {
   postCount: number;
   timeSeries: TimeSeriesPoint[];
   recentPosts: { id: string; content: string; publishedAt: string | null; likes: number; comments: number; shares: number; reach: number; impressions: number; }[];
+}
+
+const chartDate = new Intl.DateTimeFormat(undefined, {
+  month: "short", day: "numeric", timeZone: "UTC",
+});
+
+function formatChartData(points: TimeSeriesPoint[]) {
+  const data = points.map((point) => ({
+    date: chartDate.format(new Date(point.date)),
+    value: point.value,
+  }));
+  if (data.length === 1) {
+    const previous = new Date(points[0].date);
+    previous.setUTCDate(previous.getUTCDate() - 1);
+    data.unshift({ date: chartDate.format(previous), value: data[0].value });
+  }
+  return data;
 }
 
 // ─── Platform Meta ───────────────────────────────────────
@@ -94,8 +112,8 @@ function AccountPanel({ account, accentColor }: {
     async function fetchAccountStats() {
       try {
         const data = await gql<{ accountAnalytics: AccountAnalytics | null }>(`
-          query GetAccountAnalytics($accountId: String!, $days: Int) {
-            accountAnalytics(accountId: $accountId, days: $days) {
+          query GetAccountAnalytics($accountId: String!) {
+            accountAnalytics(accountId: $accountId, days: 30) {
               accountId followers following totalPosts
               engagement reach impressions clicks shares
               followerGrowth engagementGrowth reachGrowth impressionsGrowth postCount
@@ -103,7 +121,7 @@ function AccountPanel({ account, accentColor }: {
               recentPosts { id content publishedAt likes comments shares reach impressions }
             }
           }
-        `, { accountId: account.id, days: range }, { signal: controller.signal });
+        `, { accountId: account.id }, { signal: controller.signal });
         if (!controller.signal.aborted) {
           setAnalytics(data.accountAnalytics);
           setLoadError("");
@@ -122,32 +140,13 @@ function AccountPanel({ account, accentColor }: {
 
     void fetchAccountStats();
     return () => controller.abort();
-  }, [account.id, range]);
-
-  const handleRangeChange = (nextRange: 7 | 14 | 30) => {
-    if (nextRange !== range) {
-      setLoading(true);
-      setRange(nextRange);
-    }
-  };
+  }, [account.id]);
 
   const fmt = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n);
 
-  let chartData = analytics?.timeSeries
-    ? analytics.timeSeries.map(pt => ({
-        ...pt,
-        date: new Date(pt.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-      }))
-    : [];
-
-  if (analytics?.timeSeries?.length === 1) {
-    const prevDate = new Date(analytics.timeSeries[0].date);
-    prevDate.setDate(prevDate.getDate() - 1);
-    chartData = [
-      { ...chartData[0], date: prevDate.toLocaleDateString(undefined, { month: "short", day: "numeric" }) },
-      chartData[0],
-    ];
-  }
+  const chartData = formatChartData(
+    filterSeries(analytics?.timeSeries ?? [], analyticsRange(range).start)
+  );
 
   const postEngagement = analytics?.recentPosts?.reduce(
     (acc, p) => ({
@@ -179,7 +178,8 @@ function AccountPanel({ account, accentColor }: {
         {([7, 14, 30] as const).map(d => (
           <button
             key={d}
-            onClick={() => handleRangeChange(d)}
+            aria-pressed={range === d}
+            onClick={() => setRange(d)}
             className="btn btn-ghost btn-sm"
             style={{
               fontSize: 12, fontWeight: range === d ? 700 : 500,
@@ -340,6 +340,7 @@ export default function AnalyticsPage() {
   const [overviewSeries, setOverviewSeries] = useState<TimeSeriesPoint[]>([]);
 
   useEffect(() => {
+    const controller = new AbortController();
     async function load() {
       try {
         const data = await gql<{
@@ -354,32 +355,22 @@ export default function AnalyticsPage() {
             socialAccounts { id platform username displayName postCount }
             followerTimeSeries(days: 30) { date value }
           }
-        `);
+        `, undefined, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         setOverviewStats(data.dashboardStats);
         setAccounts(data.socialAccounts);
         setOverviewSeries(data.followerTimeSeries);
       } catch (err: any) {
-        setError(err.message || "Failed to load analytics");
+        if (!controller.signal.aborted) setError(err.message || "Failed to load analytics");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
-    load();
+    void load();
+    return () => controller.abort();
   }, []);
 
-  let overviewChartData = overviewSeries.map(pt => ({
-    ...pt,
-    date: new Date(pt.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-  }));
-
-  if (overviewSeries.length === 1) {
-    const prevDate = new Date(overviewSeries[0].date);
-    prevDate.setDate(prevDate.getDate() - 1);
-    overviewChartData = [
-      { ...overviewChartData[0], date: prevDate.toLocaleDateString(undefined, { month: "short", day: "numeric" }) },
-      overviewChartData[0],
-    ];
-  }
+  const overviewChartData = formatChartData(overviewSeries);
 
   const selectedAccount = accounts.find(a => a.id === selectedId);
   const meta = selectedAccount ? (platformMeta[selectedAccount.platform] || { icon: <UsersIcon size={20} />, color: "var(--primary-400)", gradient: "var(--primary-400)", bg: "var(--bg-subtle)", name: selectedAccount.platform }) : null;
@@ -553,7 +544,7 @@ export default function AnalyticsPage() {
                 <span className="badge badge-success" style={{ fontSize: 10 }}>Connected</span>
               </div>
 
-              <AccountPanel account={selectedAccount} accentColor={meta.color} />
+              <AccountPanel key={selectedAccount.id} account={selectedAccount} accentColor={meta.color} />
             </div>
           )}
         </>

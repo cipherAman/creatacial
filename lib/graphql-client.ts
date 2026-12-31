@@ -9,7 +9,11 @@ interface GraphQLResponse<T = unknown> {
   errors?: Array<{
     message: string;
     path?: string[];
-    extensions?: { code?: string; statusCode?: number; fields?: Record<string, string> };
+    extensions?: {
+      code?: string;
+      statusCode?: number;
+      fields?: Record<string, string>;
+    };
   }>;
 }
 
@@ -29,9 +33,14 @@ const NON_RETRYABLE_CODES = new Set([
   "NOT_FOUND",
   "CONFLICT",
   "LIMIT_EXCEEDED",
+  "RATE_LIMITED",
+  "GRAPHQL_VALIDATION_FAILED",
+  "GRAPHQL_PARSE_FAILED",
 ]);
 
-function resolveToken(explicitToken?: string | null): string | null | undefined {
+function resolveToken(
+  explicitToken?: string | null
+): string | null | undefined {
   if (explicitToken) return explicitToken;
   if (typeof window === "undefined") return explicitToken;
 
@@ -45,7 +54,9 @@ function resolveToken(explicitToken?: string | null): string | null | undefined 
         active = match[1];
       }
     } else {
-      const betterMatch = document.cookie.match(/(?:^|; )better-auth\.session_token=([^;]*)/);
+      const betterMatch = document.cookie.match(
+        /(?:^|; )better-auth\.session_token=([^;]*)/
+      );
       if (betterMatch?.[1]) {
         try {
           active = decodeURIComponent(betterMatch[1]);
@@ -58,8 +69,19 @@ function resolveToken(explicitToken?: string | null): string | null | undefined 
   return active;
 }
 
-function isMutationQuery(query: string): boolean {
-  return /^\s*mutation\b/i.test(query);
+function waitForRetry(delay: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, delay);
+    function abort() {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    }
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
+  });
 }
 
 /**
@@ -75,7 +97,9 @@ export async function gql<T = unknown>(
       ? tokenOrOptions
       : { token: tokenOrOptions };
 
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   const activeToken = resolveToken(opts.token);
   if (activeToken) {
     headers.Authorization = `Bearer ${activeToken}`;
@@ -86,87 +110,68 @@ export async function gql<T = unknown>(
       ? "/api/graphql"
       : `${(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "")}/api/graphql`;
 
-  // Never automatically retry mutations to avoid duplicate side effects
-  const maxRetries = isMutationQuery(query) ? 0 : MAX_QUERY_RETRIES;
-  let lastError: Error | null = null;
+  // Only retry known reads. A mutation can have leading comments or fragments.
+  const maxRetries = /^\s*(?:query\b|\{)/.test(query) ? MAX_QUERY_RETRIES : 0;
+  const body = JSON.stringify({ query, variables });
 
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    if (opts.signal?.aborted) {
-      throw new DOMException("Aborted", "AbortError");
-    }
+  for (let attempt = 0; ; attempt++) {
+    if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
     const controller = new AbortController();
     const onExternalAbort = () => controller.abort();
     opts.signal?.addEventListener("abort", onExternalAbort, { once: true });
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+    let failure: Error;
+    let retryable = true;
     try {
       const res = await fetch(endpoint, {
         method: "POST",
         headers,
-        body: JSON.stringify({ query, variables }),
+        body,
         cache: "no-store",
         signal: controller.signal,
       });
 
-      clearTimeout(timeoutId);
-      opts.signal?.removeEventListener("abort", onExternalAbort);
-
       const contentType = res.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        throw new Error(`Unexpected response status ${res.status}`);
-      }
+      const isJson = /application\/(?:graphql-response\+)?json\b/i.test(
+        contentType
+      );
+      retryable = res.status >= 500 || res.status === 408;
+      const json: GraphQLResponse<T> | undefined = isJson
+        ? await res.json()
+        : undefined;
 
-      const json: GraphQLResponse<T> = await res.json();
-
-      if (json.errors?.length) {
-        const firstErr = json.errors[0];
-        const msg = firstErr?.message || "GraphQL request failed";
-        const error = new Error(msg);
-
-        const isNonRetryable = json.errors.some(
-          (e) =>
-            (e.extensions?.code && NON_RETRYABLE_CODES.has(e.extensions.code)) ||
-            e.message.includes("Authentication") ||
-            e.message.includes("UNAUTHENTICATED") ||
-            e.message.includes("VALIDATION_ERROR")
-        );
-        if (isNonRetryable) throw error;
-
-        lastError = error;
-      } else if (!res.ok) {
-        lastError = new Error(`GraphQL HTTP error ${res.status}`);
+      if (json?.errors?.length) {
+        failure = new Error(json.errors[0].message || "GraphQL request failed");
+        retryable =
+          (res.ok || retryable) &&
+          json.errors.every(
+            ({ extensions }) =>
+              !NON_RETRYABLE_CODES.has(extensions?.code ?? "") &&
+              (extensions?.statusCode ?? res.status) >= 500
+          );
+      } else if (!res.ok || !json) {
+        failure = new Error(`GraphQL HTTP error ${res.status}`);
       } else {
         return json.data as T;
       }
-    } catch (error: unknown) {
+    } catch (error) {
+      if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (controller.signal.aborted) {
+        retryable = true;
+        failure = new Error(
+          `GraphQL request timed out after ${REQUEST_TIMEOUT_MS}ms`
+        );
+      } else {
+        failure = error instanceof Error ? error : new Error(String(error));
+      }
+    } finally {
       clearTimeout(timeoutId);
       opts.signal?.removeEventListener("abort", onExternalAbort);
-
-      if (opts.signal?.aborted) {
-        throw error;
-      }
-
-      if (error instanceof Error && error.name === "AbortError") {
-        lastError = new Error(`GraphQL request timed out after ${REQUEST_TIMEOUT_MS}ms`);
-      } else {
-        lastError = error instanceof Error ? error : new Error(String(error));
-      }
-
-      if (
-        lastError.message.includes("Authentication") ||
-        lastError.message.includes("UNAUTHENTICATED")
-      ) {
-        throw lastError;
-      }
     }
 
-    if (attempt < maxRetries) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, RETRY_BASE_MS * Math.pow(2, attempt))
-      );
-    }
+    if (!retryable || attempt >= maxRetries) throw failure;
+    await waitForRetry(RETRY_BASE_MS * 2 ** attempt, opts.signal);
   }
-
-  throw lastError || new Error("GraphQL request failed after retries");
 }

@@ -174,6 +174,8 @@ export class WorkerService {
       ]);
 
       throw error;
+    } finally {
+      await AnalyticsService.invalidatePosts(account.userId, [accountId]);
     }
   }
 
@@ -183,7 +185,7 @@ export class WorkerService {
     const [account, accessToken] = await Promise.all([
       prisma.socialAccount.findUnique({
         where: { id: accountId },
-        select: { platform: true },
+        select: { platform: true, userId: true },
       }),
       SocialService.getAccessToken(accountId),
     ]);
@@ -220,6 +222,7 @@ export class WorkerService {
         where: { accountId, platformPostId: data.postId },
         data: { metrics: metrics as object },
       });
+      await AnalyticsService.invalidatePosts(account.userId, [accountId]);
     }
   }
 
