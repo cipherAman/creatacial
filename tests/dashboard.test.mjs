@@ -109,6 +109,22 @@ test("dashboard analytics on PostgreSQL", async (t) => {
   assert.deepEqual(week.followerTimeSeries, data.followerTimeSeries.slice(-7));
   assert.equal(reads.length, 0);
 
+  const metrics = await run(`{
+    performanceTimeSeries(days: 7) { date followers engagement reach impressions }
+  }`);
+  assert.equal(reads.length, 0);
+  assert.equal(metrics.performanceTimeSeries.length, 7);
+  assert.deepEqual(
+    { ...metrics.performanceTimeSeries.at(-1) },
+    {
+      date: data.followerTimeSeries.at(-1).date,
+      followers: 4000,
+      engagement: 15,
+      reach: 2000,
+      impressions: 5000,
+    }
+  );
+
   const accounts = await run(`{
     socialAccounts { id ...Count duplicate: followers }
   } fragment Count on SocialAccount { count: followers }`);

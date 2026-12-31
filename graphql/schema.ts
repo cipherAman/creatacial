@@ -34,6 +34,7 @@ export const schema = createSchema<GqlContext>({
       me: User
       dashboardStats: DashboardStats
       followerTimeSeries(days: Int): [TimeSeriesPoint!]!
+      performanceTimeSeries(days: Int): [PerformancePoint!]!
       accountAnalytics(accountId: String!, days: Int): AccountAnalytics
       notifications(unreadOnly: Boolean, limit: Int): [Notification!]!
       unreadNotificationCount: Int!
@@ -117,6 +118,14 @@ export const schema = createSchema<GqlContext>({
     type TimeSeriesPoint {
       date: String!
       value: Float!
+    }
+
+    type PerformancePoint {
+      date: String!
+      followers: Float!
+      engagement: Float!
+      reach: Float!
+      impressions: Float!
     }
 
     type AccountAnalytics {
@@ -277,6 +286,11 @@ export const schema = createSchema<GqlContext>({
       followerTimeSeries: async (_root, args: { days?: number }, ctx) => {
         const { user } = requireAuth(ctx);
         return AnalyticsService.getFollowerTimeSeries(user.id, args.days ?? 30);
+      },
+
+      performanceTimeSeries: async (_root, args: { days?: number }, ctx) => {
+        const { user } = requireAuth(ctx);
+        return AnalyticsService.getPerformanceTimeSeries(user.id, args.days ?? 30);
       },
 
       accountAnalytics: async (_root, args: { accountId: string; days?: number }, ctx) => {

@@ -1,527 +1,646 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  TrendingUpIcon, EyeIcon, HeartIcon, ShareIcon,
-  ArrowUpIcon, ArrowDownIcon, ThreadsIcon, InstagramIcon,
-  YoutubeIcon, LinkedInIcon, FacebookIcon, PlusIcon,
-  CalendarIcon, SparklesIcon, ChartIcon,
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  ChevronRight,
+  Download,
+  Eye,
+  Heart,
+  Minus,
+  Plus,
+  Radio,
+  UsersRound,
+  X,
+} from "lucide-react";
+import {
+  ThreadsIcon,
+  InstagramIcon,
+  YoutubeIcon,
+  LinkedInIcon,
+  FacebookIcon,
 } from "@/components/icons";
 import { analyticsRange, filterSeries } from "@/lib/analytics-range";
 import { gql } from "@/lib/graphql-client";
+import type {
+  DashboardStats,
+  PerformancePoint,
+} from "@/lib/services/analytics.service";
+import {
+  formatMetric,
+  PerformanceChart,
+  Sparkline,
+  type Metric,
+} from "./performance-chart";
+import DashboardLoading from "./loading";
 
-// ─── Platform Metadata Mapping ──────────────────────────
-
-const platformMetadata: Record<string, { icon: any; color: string; bg: string; name: string }> = {
-  THREADS: { icon: <ThreadsIcon size={20} />, color: "#000", bg: "rgba(0,0,0,0.06)", name: "Threads" },
-  INSTAGRAM: { icon: <InstagramIcon size={20} />, color: "#E4405F", bg: "rgba(228,64,95,0.08)", name: "Instagram" },
-  YOUTUBE: { icon: <YoutubeIcon size={20} />, color: "#FF0000", bg: "rgba(255,0,0,0.08)", name: "YouTube" },
-  LINKEDIN: { icon: <LinkedInIcon size={20} />, color: "#0A66C2", bg: "rgba(10,102,194,0.08)", name: "LinkedIn" },
-  FACEBOOK: { icon: <FacebookIcon size={20} />, color: "#1877F2", bg: "rgba(24,119,242,0.08)", name: "Facebook" },
+const platforms: Record<
+  string,
+  { icon: React.ReactNode; color: string; name: string }
+> = {
+  THREADS: {
+    icon: <ThreadsIcon size={19} />,
+    color: "#202025",
+    name: "Threads",
+  },
+  INSTAGRAM: {
+    icon: <InstagramIcon size={19} />,
+    color: "#dc337e",
+    name: "Instagram",
+  },
+  YOUTUBE: {
+    icon: <YoutubeIcon size={19} />,
+    color: "#e02030",
+    name: "YouTube",
+  },
+  LINKEDIN: {
+    icon: <LinkedInIcon size={19} />,
+    color: "#096ac1",
+    name: "LinkedIn",
+  },
+  FACEBOOK: {
+    icon: <FacebookIcon size={19} />,
+    color: "#1877f2",
+    name: "Facebook",
+  },
 };
 
-const quickActions = [
-  { icon: <PlusIcon size={18} />, label: "New Post", href: "/dashboard/compose", color: "var(--primary-500)" },
-  { icon: <CalendarIcon size={18} />, label: "Schedule", href: "/dashboard/calendar", color: "var(--accent-500)" },
-  { icon: <SparklesIcon size={18} />, label: "AI Generate", href: "/dashboard/ai", color: "var(--violet-500)" },
-  { icon: <ChartIcon size={18} />, label: "Analytics", href: "/dashboard/analytics", color: "var(--success)" },
-];
+const abbreviated = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
-// ─── Mini Chart Component ───────────────────────────────
-
-function SparklineChart({ data, color = "var(--primary-400)" }: { data: number[]; color?: string }) {
-  if (!data || data.length === 0) return null;
-  const normalized = data.length === 1 ? [data[0]!, data[0]!] : data;
-  const max = Math.max(...normalized);
-  const min = Math.min(...normalized);
-  const range = max - min || 1;
-  const w = 200;
-  const h = 48;
-  const points = normalized
-    .map((v, i) => `${(i / (normalized.length - 1)) * w},${h - ((v - min) / range) * h}`)
-    .join(" ");
-  const fillPoints = `0,${h} ${points} ${w},${h}`;
-
-  return (
-    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: "block", maxWidth: "100%" }}>
-      <defs>
-        <linearGradient id={`grad-${color.replace(/[^a-z0-9]/g, "")}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.3" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon points={fillPoints} fill={`url(#grad-${color.replace(/[^a-z0-9]/g, "")})`} />
-      <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-// ─── Interfaces ─────────────────────────────────────────
-
-interface DashboardStats {
-  totalFollowers: number;
-  totalEngagement: number;
-  totalReach: number;
-  totalImpressions: number;
-  followerGrowth: number;
-  engagementGrowth: number;
-  reachGrowth: number;
-  impressionsGrowth: number;
-  accountCount: number;
-  postCount: number;
-  scheduledCount: number;
-}
+const metrics = {
+  followers: {
+    label: "Followers",
+    title: "Follower growth",
+    icon: UsersRound,
+    color: "#7051e8",
+    total: "totalFollowers",
+    growth: "followerGrowth",
+  },
+  engagement: {
+    label: "Engagement",
+    title: "Engagement rate",
+    icon: Heart,
+    color: "#dc4980",
+    total: "totalEngagement",
+    growth: "engagementGrowth",
+  },
+  reach: {
+    label: "Reach",
+    title: "Audience reach",
+    icon: Radio,
+    color: "#078e84",
+    total: "totalReach",
+    growth: "reachGrowth",
+  },
+  impressions: {
+    label: "Impressions",
+    title: "Impressions",
+    icon: Eye,
+    color: "#377be3",
+    total: "totalImpressions",
+    growth: "impressionsGrowth",
+  },
+} as const;
 
 interface SocialAccount {
   id: string;
   platform: string;
   username: string;
-  displayName: string;
-  avatarUrl: string;
-  isActive: boolean;
   postCount: number;
-}
-
-interface PostPlatformEntry {
-  id: string;
-  platform: string;
-  username: string;
-  status: string;
 }
 
 interface Post {
   id: string;
   content: string;
   status: string;
-  scheduledAt: string;
-  publishedAt: string;
+  scheduledAt: string | null;
+  publishedAt: string | null;
   createdAt: string;
-  platforms: PostPlatformEntry[];
+  platforms: { id: string; platform: string; username: string }[];
 }
 
-interface TimeSeriesPoint {
-  date: string;
-  value: number;
+interface Overview {
+  dashboardStats: DashboardStats;
+  socialAccounts: SocialAccount[];
+  posts: Post[];
+  performanceTimeSeries: PerformancePoint[];
 }
 
-// ─── Demo Data ──────────────────────────────────────────
+// Sample values stay isolated from connected accounts and their exports.
+function sampleOverview(): Overview {
+  const today = analyticsRange(1).end.getTime();
+  const date = (offset: number) =>
+    new Date(today + offset * 86400000).toISOString();
+  const followers = [
+    10100, 10260, 10200, 10590, 10540, 10620, 10840, 11030, 10920, 10710, 10770,
+    10950, 11080, 11300, 11420, 11320, 11370, 11610, 11770, 11580, 11300, 11150,
+    11067, 11380, 11680, 11800, 11720, 12130, 12200, 12450,
+  ];
+  const performanceTimeSeries = Array.from({ length: 90 }, (_, i) => ({
+    date: date(i - 89).slice(0, 10),
+    followers:
+      followers[i - 60] ?? Math.round(8000 + i * 34 + 120 * Math.sin(i)),
+    engagement: +(
+      3.8 +
+      i / 100 +
+      0.45 * Math.sin((i - 89) * 0.75) +
+      0.11 * Math.cos((i - 89) * 2)
+    ).toFixed(2),
+    reach: Math.round(
+      18500 +
+        i * 300 +
+        3300 * Math.sin((i - 89) * 0.48) +
+        950 * Math.sin((i - 89) * 1.85)
+    ),
+    impressions: Math.round(
+      44800 +
+        i * 500 +
+        3800 * Math.sin((i - 89) * 0.74) +
+        2900 * Math.sin((i - 89) * 1.38)
+    ),
+  }));
+  const latest = performanceTimeSeries[89],
+    previous = performanceTimeSeries[82];
+  const growth = (key: Metric) => (latest[key] / previous[key] - 1) * 100;
+  const socialAccounts = [
+    {
+      id: "demo1",
+      platform: "INSTAGRAM",
+      username: "creatacial.app",
+      postCount: 24,
+    },
+    { id: "demo2", platform: "THREADS", username: "creatacial", postCount: 15 },
+    {
+      id: "demo3",
+      platform: "LINKEDIN",
+      username: "creatacial-inc",
+      postCount: 3,
+    },
+  ];
+  return {
+    dashboardStats: {
+      totalFollowers: latest.followers,
+      totalEngagement: latest.engagement,
+      totalReach: latest.reach,
+      totalImpressions: latest.impressions,
+      followerGrowth: growth("followers"),
+      engagementGrowth: growth("engagement"),
+      reachGrowth: growth("reach"),
+      impressionsGrowth: growth("impressions"),
+      accountCount: 3,
+      postCount: 42,
+      scheduledCount: 1,
+    },
+    socialAccounts,
+    performanceTimeSeries,
+    posts: [
+      {
+        id: "p1",
+        content:
+          "A closer look at our new analytics dashboard. Which metric do you check first?",
+        status: "PUBLISHED",
+        scheduledAt: null,
+        publishedAt: date(-1),
+        createdAt: date(-1),
+        platforms: socialAccounts.slice(1),
+      },
+      {
+        id: "p2",
+        content: "Behind the scenes at our latest studio shoot 📷",
+        status: "SCHEDULED",
+        scheduledAt: date(1),
+        publishedAt: null,
+        createdAt: date(-2),
+        platforms: socialAccounts.slice(0, 1),
+      },
+      {
+        id: "p3",
+        content: "Five ways to turn one idea into a week of posts",
+        status: "DRAFT",
+        scheduledAt: null,
+        publishedAt: null,
+        createdAt: date(-3),
+        platforms: socialAccounts.slice(1, 2),
+      },
+    ],
+  };
+}
 
-const DEMO_STATS: DashboardStats = {
-  totalFollowers: 12450,
-  totalEngagement: 4.8,
-  totalReach: 45200,
-  totalImpressions: 89300,
-  followerGrowth: 12.5,
-  engagementGrowth: 2.1,
-  reachGrowth: 8.4,
-  impressionsGrowth: 14.2,
-  accountCount: 3,
-  postCount: 42,
-  scheduledCount: 5,
-};
+function exportSeries(series: PerformancePoint[], demo: boolean) {
+  const rows = series.map(
+    ({ date, followers, engagement, reach, impressions }) =>
+      [date, followers, engagement, reach, impressions].join(",")
+  );
+  const csv = [
+    "Date (UTC),Followers,Engagement (%),Reach,Impressions",
+    ...rows,
+  ].join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8" })
+  );
+  link.download = `creatacial-${demo ? "demo-" : ""}${series[0].date}-to-${series[series.length - 1].date}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 
-const DEMO_ACCOUNTS: SocialAccount[] = [
-  { id: 'demo1', platform: 'INSTAGRAM', username: 'creatacial.app', displayName: 'Creatacial', avatarUrl: '', isActive: true, postCount: 24 },
-  { id: 'demo2', platform: 'THREADS', username: 'creatacial', displayName: 'Creatacial', avatarUrl: '', isActive: true, postCount: 15 },
-  { id: 'demo3', platform: 'LINKEDIN', username: 'creatacial-inc', displayName: 'Creatacial Inc.', avatarUrl: '', isActive: true, postCount: 3 },
-];
+function Platform({ name }: { name: string }) {
+  const meta = platforms[name];
+  return (
+    <span
+      className="channel-icon"
+      role="img"
+      aria-label={meta?.name ?? name}
+      title={meta?.name ?? name}
+      style={{ color: meta?.color }}
+    >
+      {meta?.icon ?? name[0]}
+    </span>
+  );
+}
 
-const DEMO_POSTS: Post[] = [
-  { id: 'p1', content: 'Excited to announce our new AI-powered analytics feature! 🚀 #Launch #AI #Analytics', status: 'PUBLISHED', scheduledAt: '', publishedAt: new Date().toISOString(), createdAt: new Date().toISOString(), platforms: [{ id: 'pp1', platform: 'LINKEDIN', username: 'creatacial-inc', status: 'PUBLISHED' }, { id: 'pp2', platform: 'THREADS', username: 'creatacial', status: 'PUBLISHED' }] },
-  { id: 'p2', content: 'Behind the scenes: how we built the new dashboard in 48 hours. 💻✨', status: 'SCHEDULED', scheduledAt: new Date(Date.now() + 86400000).toISOString(), publishedAt: '', createdAt: new Date().toISOString(), platforms: [{ id: 'pp3', platform: 'INSTAGRAM', username: 'creatacial.app', status: 'SCHEDULED' }] },
-];
+function Channels({ accounts }: { accounts: SocialAccount[] }) {
+  return (
+    <section className="overview-panel channel-list">
+      <div className="panel-heading">
+        <h2>
+          Accounts <span className="channel-count">{accounts.length}</span>
+        </h2>
+        <Link href="/dashboard/accounts">
+          Manage <ArrowUpRight size={15} />
+        </Link>
+      </div>
+      <ul>
+        {accounts.map((account) => (
+          <li key={account.id}>
+            <Platform name={account.platform} />
+            <div>
+              <strong>
+                {platforms[account.platform]?.name ?? account.platform}
+              </strong>
+              <span title={account.username}>@{account.username}</span>
+            </div>
+            <span>
+              {account.postCount.toLocaleString()}{" "}
+              {account.postCount === 1 ? "post" : "posts"}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Link className="connect-channel" href="/dashboard/accounts">
+        <Plus size={16} /> Connect account
+      </Link>
+    </section>
+  );
+}
 
-const DEMO_TIMESERIES: TimeSeriesPoint[] = [
-  { date: '2023-10-01', value: 11000 },
-  { date: '2023-10-05', value: 11200 },
-  { date: '2023-10-10', value: 11500 },
-  { date: '2023-10-15', value: 11900 },
-  { date: '2023-10-20', value: 12100 },
-  { date: '2023-10-25', value: 12450 },
-];
+function statusLabel(status: string) {
+  return status.charAt(0) + status.slice(1).toLowerCase();
+}
 
-// ─── Page ───────────────────────────────────────────────
+function RecentPosts({ posts, demo }: { posts: Post[]; demo: boolean }) {
+  const [status, setStatus] = useState("");
+  const [selected, setSelected] = useState<Post | null>(null);
+  const details = useRef<HTMLDialogElement>(null);
+  const visible = posts.filter((post) => !status || post.status === status);
+  return (
+    <section className="overview-panel recent-posts">
+      <div className="panel-heading">
+        <h2>Recent posts</h2>
+        {posts.length > 0 && (
+          <select
+            aria-label="Filter recent posts by status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="">All statuses</option>
+            {Array.from(new Set(posts.map((post) => post.status))).map((s) => (
+              <option key={s} value={s}>
+                {statusLabel(s)}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {posts.length === 0 ? (
+        <Link className="connect-channel" href="/dashboard/compose">
+          <Plus size={16} /> Create your first post
+        </Link>
+      ) : (
+        <div>
+          <div className="post-row post-columns" aria-hidden="true">
+            <span>Post</span>
+            <span>Channels</span>
+            <span>Date</span>
+            <span>Status</span>
+          </div>
+          {visible.map((post) => {
+            const date = new Date(
+              post.publishedAt || post.scheduledAt || post.createdAt
+            );
+            return (
+              <button
+                key={post.id}
+                className="post-row"
+                onClick={() => {
+                  setSelected(post);
+                  details.current?.showModal();
+                }}
+              >
+                <span className="post-excerpt">
+                  {post.content || "Media post"}
+                </span>
+                <span className="post-platforms">
+                  {post.platforms.slice(0, 3).map((p) => (
+                    <Platform key={p.id} name={p.platform} />
+                  ))}
+                  {post.platforms.length > 3
+                    ? `+${post.platforms.length - 3}`
+                    : !post.platforms.length && "—"}
+                </span>
+                <time
+                  title={date.toLocaleString()}
+                  dateTime={date.toISOString()}
+                >
+                  {date.toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </time>
+                <span className="post-state" data-status={post.status}>
+                  {statusLabel(post.status)}
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <dialog
+        className="workspace-dialog"
+        aria-label="Post details"
+        ref={details}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) details.current?.close();
+        }}
+      >
+        <div className="post-detail">
+          <div className="panel-heading">
+            <h2>{demo ? "Demo post" : "Post details"}</h2>
+            <button
+              className="work-icon"
+              aria-label="Close details"
+              onClick={() => details.current?.close()}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          {selected && (
+            <>
+              <span className="post-state" data-status={selected.status}>
+                {statusLabel(selected.status)}
+              </span>
+              <p>{selected.content || "Media post"}</p>
+              {selected.platforms.map((p) => (
+                <div className="post-platforms" key={p.id}>
+                  <Platform name={p.platform} /> @{p.username}
+                </div>
+              ))}
+              <Link
+                className="work-action work-primary"
+                href={
+                  demo
+                    ? "/dashboard/compose"
+                    : `/dashboard/compose?edit=${selected.id}`
+                }
+              >
+                {demo ? "Create a post" : "Open in composer"}{" "}
+                <ArrowRight size={16} />
+              </Link>
+            </>
+          )}
+        </div>
+      </dialog>
+    </section>
+  );
+}
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [accounts, setAccounts] = useState<SocialAccount[]>([]);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [monthSeries, setMonthSeries] = useState<TimeSeriesPoint[]>([]);
-  const [quarterSeries, setQuarterSeries] = useState<TimeSeriesPoint[] | null>(null);
+  const [data, setData] = useState<Overview | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [metric, setMetric] = useState<Metric>("followers");
+  const [quarter, setQuarter] = useState<PerformancePoint[] | null>(null);
   const [days, setDays] = useState<7 | 30 | 90>(30);
-  const [loading, setLoading] = useState(true);
   const [seriesError, setSeriesError] = useState("");
   const [error, setError] = useState("");
-  const [isDemoMode, setIsDemoMode] = useState(false);
 
-  // Fetch dashboard overview and initial 30d series in a single GraphQL roundtrip
   useEffect(() => {
     const controller = new AbortController();
-
-    async function fetchData() {
-      try {
-        const data = await gql<{
-          dashboardStats: DashboardStats;
-          socialAccounts: SocialAccount[];
-          posts: Post[];
-          followerTimeSeries: TimeSeriesPoint[];
-        }>(
-          `query GetDashboardData {
-            dashboardStats {
-              totalFollowers
-              totalEngagement
-              totalReach
-              totalImpressions
-              followerGrowth
-              engagementGrowth
-              reachGrowth
-              impressionsGrowth
-              accountCount
-              postCount
-              scheduledCount
-            }
-            socialAccounts {
-              id
-              platform
-              username
-              displayName
-              avatarUrl
-              isActive
-              postCount
-            }
-            posts(limit: 5) {
-              id
-              content
-              status
-              scheduledAt
-              publishedAt
-              createdAt
-              platforms {
-                id
-                platform
-                username
-                status
-              }
-            }
-            followerTimeSeries(days: 30) {
-              date
-              value
-            }
-          }`,
-          undefined,
-          { signal: controller.signal }
-        );
-
-        if (controller.signal.aborted) return;
-
-        if (!data.socialAccounts || data.socialAccounts.length === 0) {
-          setStats(DEMO_STATS);
-          setAccounts(DEMO_ACCOUNTS);
-          setPosts(DEMO_POSTS);
-          setIsDemoMode(true);
-        } else {
-          setStats(data.dashboardStats);
-          setAccounts(data.socialAccounts);
-          setPosts(data.posts);
-          setMonthSeries(data.followerTimeSeries);
-          setIsDemoMode(false);
-        }
-      } catch (err: any) {
-        if (err?.name !== "AbortError") {
-          setError(err.message || "Failed to load dashboard data");
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+    void gql<Overview>(
+      `query GetDashboardData {
+      dashboardStats {
+        totalFollowers totalEngagement totalReach totalImpressions
+        followerGrowth engagementGrowth reachGrowth impressionsGrowth
+        accountCount postCount scheduledCount
       }
-    }
-
-    void fetchData();
+      socialAccounts { id platform username postCount }
+      posts(limit: 5) {
+        id content status scheduledAt publishedAt createdAt
+        platforms { id platform username }
+      }
+      performanceTimeSeries(days: 30) { date followers engagement reach impressions }
+    }`,
+      undefined,
+      { signal: controller.signal }
+    )
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        const showSample =
+          !result.socialAccounts.length && !result.posts.length;
+        setDemo(showSample);
+        setData(showSample ? sampleOverview() : result);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted)
+          setError(err.message || "Couldn’t load your dashboard.");
+      });
     return () => controller.abort();
   }, []);
 
-  // The initial response covers both shorter ranges. Fetch 90 days only on demand.
-  const fetchingTimeSeries = !isDemoMode && days === 90 && quarterSeries === null;
+  const fetching = !demo && days === 90 && !quarter;
   useEffect(() => {
-    if (!fetchingTimeSeries) return;
+    if (!fetching) return;
     const controller = new AbortController();
-    void gql<{ followerTimeSeries: TimeSeriesPoint[] }>(
-      `query GetQuarterSeries { followerTimeSeries(days: 90) { date value } }`,
+    void gql<{ performanceTimeSeries: PerformancePoint[] }>(
+      `query GetQuarterSeries { performanceTimeSeries(days: 90) { date followers engagement reach impressions } }`,
       undefined,
       { signal: controller.signal }
-    ).then((data) => {
-      if (!controller.signal.aborted) setQuarterSeries(data.followerTimeSeries);
-    }).catch(() => {
-      if (!controller.signal.aborted) {
-        setDays(30);
-        setSeriesError("Couldn’t load 90 days. Showing 30 days instead.");
-      }
-    });
+    )
+      .then((result) => {
+        if (!controller.signal.aborted)
+          setQuarter(result.performanceTimeSeries);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setDays(30);
+          setSeriesError("Couldn’t load 90 days. Showing 30 days instead.");
+        }
+      });
     return () => controller.abort();
-  }, [fetchingTimeSeries]);
+  }, [fetching]);
 
-  if (loading) {
+  if (error)
     return (
-      <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "center", minHeight: 400 }}>
-        <div style={{ color: "var(--text-secondary)", fontSize: 15 }}>Loading dashboard metrics...</div>
+      <div className="work-loading" role="alert">
+        {error}
+        <button className="work-action" onClick={() => location.reload()}>
+          Try again
+        </button>
       </div>
     );
-  }
+  if (!data) return <DashboardLoading />;
 
-  if (error) {
-    return (
-      <div style={{ padding: 24, borderRadius: "var(--radius-lg)", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)", color: "var(--error)", margin: "20px 0" }}>
-        <h3 style={{ fontWeight: 600, marginBottom: 8 }}>Unable to load dashboard</h3>
-        <p style={{ fontSize: 14 }}>{error}</p>
-      </div>
-    );
-  }
-
-  const statsCards = [
-    { label: "Total Followers", value: stats?.totalFollowers.toLocaleString() ?? "0", change: `${(stats?.followerGrowth ?? 0).toFixed(1)}%`, up: (stats?.followerGrowth ?? 0) >= 0, icon: <TrendingUpIcon size={18} /> },
-    { label: "Engagement Rate", value: `${(stats?.totalEngagement ?? 0).toFixed(1)}%`, change: `${(stats?.engagementGrowth ?? 0).toFixed(1)}%`, up: (stats?.engagementGrowth ?? 0) >= 0, icon: <HeartIcon size={18} /> },
-    { label: "Total Reach", value: stats?.totalReach.toLocaleString() ?? "0", change: `${(stats?.reachGrowth ?? 0).toFixed(1)}%`, up: (stats?.reachGrowth ?? 0) >= 0, icon: <EyeIcon size={18} /> },
-    { label: "Total Impressions", value: stats?.totalImpressions.toLocaleString() ?? "0", change: `${(stats?.impressionsGrowth ?? 0).toFixed(1)}%`, up: (stats?.impressionsGrowth ?? 0) >= 0, icon: <ShareIcon size={18} /> },
-  ];
-
-  // Prepare growth chart dataset (normalize single point to avoid division by zero)
-  const timeSeries = isDemoMode
-    ? (days === 7 ? DEMO_TIMESERIES.slice(-2) : DEMO_TIMESERIES)
-    : filterSeries(quarterSeries ?? monthSeries, analyticsRange(days).start);
-  const rawSeries = timeSeries.length > 0 ? timeSeries.map((t) => t.value) : [0, 0];
-  const timeSeriesValues = rawSeries.length === 1 ? [rawSeries[0]!, rawSeries[0]!] : rawSeries;
-  const maxVal = Math.max(...timeSeriesValues) || 1;
-  const minVal = Math.min(...timeSeriesValues);
-  const range = maxVal - minVal || 1;
-  const chartPoints = timeSeriesValues
-    .map((v, i) => `${(i / (timeSeriesValues.length - 1)) * 600},${180 - ((v - minVal) / range) * 160}`)
-    .join(" ");
+  const stats = data.dashboardStats;
+  const series = filterSeries(
+    quarter ?? data.performanceTimeSeries,
+    analyticsRange(days).start
+  );
+  const active = metrics[metric];
 
   return (
-    <div>
-      {/* Header */}
-      <div className="animate-fade-in" style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 700 }}>Dashboard</h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
-          Welcome back! Here&apos;s your social performance overview.
-        </p>
-
-        {isDemoMode && (
-          <div style={{ marginTop: 16, padding: "12px 16px", borderRadius: "var(--radius-md)", background: "rgba(99,102,241,0.08)", border: "1px solid rgba(99,102,241,0.22)", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: "1 1 220px" }}>
-              <span style={{ color: "var(--primary-400)", display: "flex", flexShrink: 0 }}>
-                <SparklesIcon size={20} />
-              </span>
-              <span style={{ fontSize: 13, color: "var(--text-primary)" }}>You are viewing demo data. Connect a social account to see your real metrics!</span>
-            </div>
-            <Link href="/dashboard/accounts" className="btn btn-primary btn-sm" style={{ padding: "6px 12px", fontSize: 12 }}>Connect Account</Link>
-          </div>
-        )}
-      </div>
-
-      {/* Quick Actions */}
-      <div className="animate-fade-in-up stagger-1" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 24 }}>
-        {quickActions.map((a) => (
-          <Link key={a.label} href={a.href} className="glass-card" style={{
-            padding: "10px 18px", display: "flex", alignItems: "center", gap: 8,
-            textDecoration: "none", color: "var(--text-primary)", fontSize: 13, fontWeight: 500,
-          }}>
-            <span style={{ color: a.color }}>{a.icon}</span>
-            {a.label}
+    <div className="overview">
+      <div className="overview-title">
+        <div>
+          <h1>Overview {demo && <span>Demo data</span>}</h1>
+          {demo ? (
+            <p>
+              <Link href="/dashboard/accounts">Connect an account</Link> to see
+              your own performance.
+            </p>
+          ) : (
+            <p>
+              {stats.accountCount} connected{" "}
+              {stats.accountCount === 1 ? "account" : "accounts"} ·{" "}
+              {stats.postCount} total posts · {stats.scheduledCount} scheduled
+            </p>
+          )}
+        </div>
+        <div className="overview-actions">
+          <Link className="work-action" href="/dashboard/calendar">
+            <CalendarDays size={16} /> Calendar
           </Link>
-        ))}
+          <button
+            className="work-action"
+            onClick={() => exportSeries(series, demo)}
+            disabled={fetching || !series.length}
+          >
+            <Download size={16} /> Export CSV
+          </button>
+        </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="animate-fade-in-up stagger-2 dashboard-stats-grid">
-        {statsCards.map((stat) => (
-          <div key={stat.label} className="stat-card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <span style={{ fontSize: 13, color: "var(--text-secondary)", fontWeight: 450 }}>{stat.label}</span>
-              <span style={{ color: "var(--text-muted)", opacity: 0.5 }}>{stat.icon}</span>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "6px 10px" }}>
-              <span className="font-mono-stat" style={{ fontSize: "clamp(20px, 4vw, 26px)", fontWeight: 700, color: "var(--text-primary)" }}>
-                {stat.value}
+      <div
+        className="metric-strip"
+        role="group"
+        aria-label="Choose a chart metric"
+      >
+        {(Object.keys(metrics) as Metric[]).map((key) => {
+          const { color, icon: Icon, label, total, growth } = metrics[key];
+          const value = stats[total];
+          const fullValue = formatMetric(value, key);
+          const change = stats[growth];
+          const Direction =
+            change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : Minus;
+          return (
+            <button
+              key={key}
+              className="metric-card"
+              aria-pressed={metric === key}
+              aria-controls="performance"
+              onClick={() => setMetric(key)}
+              style={{ "--metric": color } as React.CSSProperties}
+            >
+              <span className="metric-label">
+                <i>
+                  <Icon size={17} />
+                </i>
+                {label}
               </span>
-              <span className="badge" style={{
-                background: stat.up ? "rgba(16,185,129,0.12)" : "rgba(239,68,68,0.12)",
-                color: stat.up ? "var(--success)" : "var(--error)",
-                display: "flex", alignItems: "center", gap: 3,
-              }}>
-                {stat.up ? <ArrowUpIcon size={10} /> : <ArrowDownIcon size={10} />}
-                {stat.change}
+              <strong title={fullValue} aria-label={fullValue}>
+                {value >= 100000 ? abbreviated.format(value) : fullValue}
+              </strong>
+              <span className="metric-change">
+                <span
+                  className={change > 0 ? "gain" : change < 0 ? "loss" : ""}
+                >
+                  <Direction size={14} />
+                  <span className="sr-only">
+                    {change < 0 ? "Down" : change > 0 ? "Up" : "Unchanged"}
+                  </span>
+                  {Math.abs(change).toFixed(1)}%
+                </span>{" "}
+                vs last week
               </span>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <SparklineChart data={timeSeriesValues} color={stat.up ? "var(--success)" : "var(--error)"} />
-            </div>
-          </div>
-        ))}
+              <Sparkline series={series} metric={key} />
+            </button>
+          );
+        })}
       </div>
 
-      {/* Two-column layout */}
-      <div className="dashboard-split-layout">
-        {/* Left: Follower Growth Chart */}
-        <div className="card animate-fade-in-up stagger-3">
-          <div className="dashboard-chart-header">
+      <div className="overview-grid">
+        <section
+          className="overview-panel performance"
+          id="performance"
+          style={{ "--metric": active.color } as React.CSSProperties}
+        >
+          <div className="panel-heading">
             <div>
-              <h3 style={{ fontSize: 15, fontWeight: 600 }}>Follower Growth</h3>
-              <p style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 2 }}>
-                {fetchingTimeSeries ? "Loading 90 days…" : `Last ${days} days across all platforms`}
-                {seriesError && <span role="alert" style={{ display: "block", color: "var(--error)" }}>{seriesError}</span>}
-              </p>
+              <h2 aria-live="polite">{active.title}</h2>
+              <p>Across all accounts</p>
             </div>
-            <div className="dashboard-chart-actions">
-              {([7, 30, 90] as const).map((p) => (
+            <div
+              className="range-controls"
+              role="group"
+              aria-label="Chart date range"
+            >
+              {([7, 30, 90] as const).map((range) => (
                 <button
-                  key={p}
-                  aria-pressed={days === p}
+                  key={range}
+                  aria-pressed={days === range}
                   onClick={() => {
                     setSeriesError("");
-                    setDays(p);
+                    setDays(range);
                   }}
-                  className={`btn btn-sm ${days === p ? "btn-primary" : "btn-ghost"}`}
-                  style={{ fontSize: 11, padding: "4px 10px" }}
                 >
-                  {p}d
+                  {range}d
                 </button>
               ))}
             </div>
           </div>
-
-          {/* Chart area */}
-          <div style={{ height: 200, position: "relative" }}>
-            <svg width="100%" height="100%" viewBox="0 0 600 200" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--primary-400)" stopOpacity="0.2" />
-                  <stop offset="100%" stopColor="var(--primary-400)" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              {/* Grid lines */}
-              {[0, 50, 100, 150].map((y) => (
-                <line key={y} x1="0" y1={y} x2="600" y2={y} stroke="var(--border)" strokeWidth="0.5" />
-              ))}
-              {/* Chart area fill */}
-              <polygon
-                points={`0,200 ${chartPoints} 600,200`}
-                fill="url(#chartGrad)"
-              />
-              {/* Chart line */}
-              <polyline
-                points={chartPoints}
-                fill="none" stroke="var(--primary-400)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"
-              />
-              {/* Current point */}
-              <circle cx="600" cy={200 - ((timeSeriesValues[timeSeriesValues.length - 1]! - minVal) / range) * 160 - 20} r="4" fill="var(--primary-400)" />
-              <circle cx="600" cy={200 - ((timeSeriesValues[timeSeriesValues.length - 1]! - minVal) / range) * 160 - 20} r="8" fill="var(--primary-400)" opacity="0.2" />
-            </svg>
-          </div>
-        </div>
-
-        {/* Right: Connected Accounts */}
-        <div className="card animate-fade-in-up stagger-4">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-            <h3 style={{ fontSize: 15, fontWeight: 600 }}>Accounts</h3>
-            <Link href="/dashboard/accounts" className="btn btn-ghost btn-sm" style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 4 }}>
-              <PlusIcon size={14} /> Add
-            </Link>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {accounts.length === 0 ? (
-              <div style={{ textAlign: "center", padding: 24, color: "var(--text-muted)", fontSize: 13 }}>
-                No accounts connected yet.
-              </div>
-            ) : (
-              accounts.map((acc) => {
-                const meta = platformMetadata[acc.platform] || { icon: null, color: "#000", bg: "rgba(0,0,0,0.06)", name: acc.platform };
-                return (
-                  <div key={acc.id} className="glass-card" style={{
-                    padding: "12px 14px", display: "flex", alignItems: "center", gap: 12,
-                  }}>
-                    <div style={{
-                      width: 36, height: 36, borderRadius: "var(--radius-md)",
-                      background: meta.bg, display: "flex", alignItems: "center", justifyContent: "center",
-                      color: meta.color,
-                    }}>
-                      {meta.icon}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{meta.name}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{acc.username}</div>
-                    </div>
-                    <div style={{ textAlign: "right" }}>
-                      <div className="font-mono-stat" style={{ fontSize: 13, fontWeight: 600 }}>{acc.postCount}</div>
-                      <div style={{ fontSize: 10, color: "var(--text-muted)" }}>posts</div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Posts */}
-      <div className="card animate-fade-in-up stagger-5" style={{ marginTop: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 600 }}>Recent Posts</h3>
-          <Link href="/dashboard/compose" className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>View All</Link>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: 16 }}>
-          {posts.length === 0 ? (
-            <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: 32, color: "var(--text-muted)", fontSize: 13, background: "var(--bg-surface)", borderRadius: "var(--radius-md)", border: "1px dashed var(--border)" }}>
-              No posts found. Create your first post!
+          {seriesError && <p role="alert">{seriesError}</p>}
+          {fetching ? (
+            <div className="work-loading" role="status">
+              Loading 90 days…
             </div>
           ) : (
-            posts.map((post) => (
-              <div key={post.id} className="glass-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    {post.platforms.length > 0 ? post.platforms.map((p) => {
-                      const meta = platformMetadata[p.platform];
-                      return meta ? (
-                        <div key={p.id} style={{
-                          display: "flex", alignItems: "center", justifyContent: "center",
-                          width: 24, height: 24, borderRadius: "50%", background: meta.bg, color: meta.color
-                        }} title={meta.name}>
-                          {meta.icon}
-                        </div>
-                      ) : null;
-                    }) : (
-                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Draft</span>
-                    )}
-                  </div>
-                  <span className={`badge ${post.status === "PUBLISHED" ? "badge-success" :
-                      post.status === "SCHEDULED" ? "badge-warning" : "badge-primary"
-                    }`}>
-                    {post.status}
-                  </span>
-                </div>
-
-                <p style={{ fontSize: 13, color: "var(--text-primary)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                  {post.content || <span style={{ color: "var(--text-muted)", fontStyle: "italic" }}>Empty content</span>}
-                </p>
-
-                <div style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "var(--text-muted)" }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                    <CalendarIcon size={12} />
-                    {post.scheduledAt ? new Date(post.scheduledAt).toLocaleDateString() : new Date(post.createdAt).toLocaleDateString()}
-                  </span>
-                  <Link href={`/dashboard/compose?edit=${post.id}`} style={{ color: "var(--text-secondary)", fontWeight: 500, textDecoration: "none" }}>
-                    {post.status === "PUBLISHED" ? "View Details" : "Edit Post"} →
-                  </Link>
-                </div>
-              </div>
-            ))
+            <PerformanceChart
+              key={metric + days}
+              series={series}
+              metric={metric}
+            />
           )}
-        </div>
+        </section>
+        <Channels accounts={data.socialAccounts} />
       </div>
+      <RecentPosts posts={data.posts} demo={demo} />
     </div>
   );
 }

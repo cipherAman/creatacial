@@ -25,6 +25,14 @@ export interface TimeSeriesPoint {
   value: number;
 }
 
+export interface PerformancePoint {
+  date: string;
+  followers: number;
+  engagement: number;
+  reach: number;
+  impressions: number;
+}
+
 export interface PostAnalytics {
   id: string;
   content: string;
@@ -85,7 +93,7 @@ interface CachedWindow<T> {
 }
 
 const dashboardKey = (userId: string) => `analytics:dash:${userId}`;
-const seriesKey = (userId: string) => `analytics:series:${userId}`;
+const seriesKey = (userId: string) => `analytics:performance:${userId}`;
 const accountKey = (userId: string, accountId: string) =>
   `analytics:detail:${userId}:${accountId}`;
 
@@ -184,9 +192,17 @@ export class AnalyticsService {
     userId: string,
     days = 30
   ): Promise<TimeSeriesPoint[]> {
+    const points = await this.getPerformanceTimeSeries(userId, days);
+    return points.map(({ date, followers }) => ({ date, value: followers }));
+  }
+
+  static async getPerformanceTimeSeries(
+    userId: string,
+    days = 30
+  ): Promise<PerformancePoint[]> {
     const { start, end } = analyticsRange(days);
     const cacheKey = seriesKey(userId);
-    const cached = await cacheGet<CachedWindow<TimeSeriesPoint[]>>(cacheKey);
+    const cached = await cacheGet<CachedWindow<PerformancePoint[]>>(cacheKey);
     if (
       cached &&
       cached.end === end.getTime() &&
@@ -202,11 +218,14 @@ export class AnalyticsService {
         date: { gte: start, lte: end },
       },
       orderBy: { date: "asc" },
-      _sum: { followers: true },
+      _sum: { followers: true, engagement: true, reach: true, impressions: true },
     });
     const points = snapshots.map((s) => ({
       date: s.date.toISOString().slice(0, 10),
-      value: s._sum.followers ?? 0,
+      followers: s._sum.followers ?? 0,
+      engagement: s._sum.engagement ?? 0,
+      reach: s._sum.reach ?? 0,
+      impressions: s._sum.impressions ?? 0,
     }));
     await cacheSet(
       cacheKey,
